@@ -7,7 +7,7 @@
       [destino]="meta()"
       [parada]="enViaje() && !paradaHecha() ? parada() : null"
       [encuadrar]="true"
-      [margenInferior]="altoHoja()"
+      [margenInferior]="hojaMapa.visible()"
       [simulacion]="sim.recorrido()"
     />
 
@@ -34,12 +34,27 @@
     }
     <app-boton-sos class="sos" [servicioId]="id" [conLinea]="enViaje()" />
 
-    <main class="hoja" #hoja>
-      <span class="asa" aria-hidden="true"></span>
+    <!-- Hoja deslizable: se baja para ver el mapa completo (queda el conductor y la placa) y se sube de nuevo -->
+    <main
+      class="hoja deslizable"
+      #hoja
+      [class.arrastrando]="hojaMapa.arrastrando()"
+      [class.plegada]="hojaMapa.plegada()"
+      [style.transform]="hojaMapa.transform()"
+    >
+      <button
+        type="button"
+        class="agarre"
+        [attr.aria-label]="hojaMapa.plegada() ? 'Mostrar detalles del viaje' : 'Bajar para ver el mapa'"
+        [attr.aria-expanded]="!hojaMapa.plegada()"
+        (click)="hojaMapa.alternar()"
+      >
+        <span class="asa" aria-hidden="true"></span>
+      </button>
 
       @if (v(); as s) {
         <!-- Conductor y vehículo: lo que hay que mirar para no subirse al equivocado -->
-        <section class="persona entra">
+        <section class="persona entra" #cabeza data-agarre>
           <span class="avatar" aria-hidden="true">{{ iniciales() }}</span>
           <span class="datos">
             <b>{{ conductor() }}</b>

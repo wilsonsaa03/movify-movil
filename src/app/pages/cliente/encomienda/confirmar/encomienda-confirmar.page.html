@@ -26,7 +26,7 @@
           <span class="disco"><app-icono nombre="encomienda" /></span>
           <span class="textos">
             <b>{{ titulo() }}</b>
-            <small>{{ paraQuien() }}</small>
+            <small>{{ pesoTexto() }}{{ paraQuien() }}</small>
           </span>
           @if (envio.precio(); as p) {
             <span class="valor">
@@ -35,6 +35,65 @@
             </span>
           }
         </div>
+
+        <!-- Moto o taxi, si los dos pueden llevarla (o por qué uno no) -->
+        @if (opciones().length > 1) {
+          <div class="vehiculos entra" style="--d: 100ms" role="radiogroup" aria-label="¿En qué lo llevamos?">
+            @for (o of opciones(); track o.tipo_vehiculo) {
+              <button
+                type="button"
+                role="radio"
+                [class.elegido]="envio.vehiculo() === o.tipo_vehiculo && o.disponible"
+                [attr.aria-checked]="envio.vehiculo() === o.tipo_vehiculo && o.disponible"
+                [attr.aria-disabled]="!o.disponible"
+                [disabled]="!o.disponible"
+                (click)="elegirVehiculo(o.tipo_vehiculo)"
+              >
+                <app-icono [nombre]="o.tipo_vehiculo" />
+                <span>
+                  <b>{{ nombreVehiculo(o.tipo_vehiculo) }}</b>
+                  <small>{{ o.disponible ? pesos(o.valor_estimado) : 'No disponible' }}</small>
+                </span>
+              </button>
+            }
+          </div>
+          @for (o of opciones(); track o.tipo_vehiculo) {
+            @if (!o.disponible && o.motivo && envio.precio()) {
+              <p class="motivo">{{ nombreVehiculo(o.tipo_vehiculo) }}: {{ o.motivo }}.</p>
+            }
+          }
+        }
+
+        <!-- Desglose transparente del precio -->
+        @if (elegida()?.disponible) {
+          <div class="desglose entra" style="--d: 110ms">
+            <button type="button" class="enlace" [attr.aria-expanded]="verDesglose()" aria-controls="enc-desglose" (click)="verDesglose.set(!verDesglose())">
+              {{ verDesglose() ? 'Ocultar detalle del precio' : 'Ver cómo se calcula el precio' }}
+            </button>
+            @if (verDesglose()) {
+              <dl id="enc-desglose">
+                @for (l of elegida()!.desglose; track l.concepto) {
+                  <div class="linea">
+                    <dt>
+                      {{ l.concepto }}
+                      <small>{{ l.detalle }}</small>
+                    </dt>
+                    <dd>{{ pesos(l.valor) }}</dd>
+                  </div>
+                }
+                <div class="linea total">
+                  <dt>Total</dt>
+                  <dd>{{ pesos(elegida()!.valor_estimado) }}</dd>
+                </div>
+              </dl>
+              @if (elegida()!.peso_volumetrico_kg > elegida()!.peso_real_kg) {
+                <p class="nota-peso">
+                  Se cobra por volumen: {{ elegida()!.peso_facturable_kg }} kg facturables (pesa {{ elegida()!.peso_real_kg }} kg).
+                </p>
+              }
+            }
+          </div>
+        }
       }
 
       @if (!envio.recibeYo()) {
@@ -62,7 +121,9 @@
       @if (error()) {
         <p class="aviso" role="alert">
           {{ error() }}
-          @if (!envio.precio()) {
+          @if (!envio.precio() && envio.cotizacion()) {
+            <button type="button" class="reintentar" (click)="editarPaquetes()">Editar paquetes</button>
+          } @else if (!envio.precio()) {
             <button type="button" class="reintentar" (click)="reintentar()">Reintentar</button>
           }
         </p>

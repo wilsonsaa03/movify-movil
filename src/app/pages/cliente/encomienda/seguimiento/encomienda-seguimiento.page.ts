@@ -1,12 +1,20 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, computed, inject, signal, viewChild, effect, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { AlertController, IonContent, NavController, ViewDidEnter, ViewWillLeave } from '@ionic/angular';
+import { AlertController, GestureController, IonContent, NavController, ViewDidEnter, ViewWillLeave } from '@ionic/angular';
 import { Haptics, NotificationType } from '@capacitor/haptics';
+import { HojaDeslizable } from '../../../../componentes/hoja-deslizable';
 import { ErrorApi } from '../../../../core/api.service';
 import { IconoComponent } from '../../../../componentes/icono/icono.component';
 import { MapaCiudadComponent, PuntoMapa } from '../../../../componentes/mapa-ciudad/mapa-ciudad.component';
 import { LugaresService, distanciaKm } from '../../../../servicios/lugares.service';
-import { DatosPaquete, DetalleEnvio, EncomiendaService, PasoHistorial, hora } from '../../../../servicios/encomienda.service';
+import {
+  DatosPaquete,
+  DetalleEnvio,
+  EncomiendaService,
+  PasoHistorial,
+  guiaLegible,
+  hora,
+} from '../../../../servicios/encomienda.service';
 import { SimulacionViajeService } from '../../../../servicios/simulacion-viaje.service';
 import { EventoTiempoReal, TiempoRealService } from '../../../../core/tiempo-real.service';
 import { LlamadaService } from '../../../../servicios/llamada.service';
@@ -40,14 +48,19 @@ export class EncomiendaSeguimientoPage implements ViewDidEnter, ViewWillLeave, A
   readonly sim = inject(SimulacionViajeService);
   private readonly envio = inject(EncomiendaService);
   private readonly hojaRef = viewChild.required<ElementRef<HTMLElement>>('hoja');
-  private medidor?: ResizeObserver;
+  private readonly cabezaRef = viewChild<ElementRef<HTMLElement>>('cabeza');
+  private readonly gestos = inject(GestureController);
+  /** Se baja para ver el mapa completo (queda el conductor y la placa). */
+  readonly hojaMapa = new HojaDeslizable(
+    () => this.hojaRef().nativeElement,
+    () => this.cabezaRef()?.nativeElement,
+  );
 
   readonly servicio = signal<DetalleEnvio | null>(null);
   readonly paquete = signal<DatosPaquete | null>(null);
   private readonly historial = signal<PasoHistorial[]>([]);
   readonly camino = signal<PuntoMapa[]>([]);
   readonly minutos = signal<number | null>(null);
-  readonly altoHoja = signal(0);
   readonly error = signal('');
   readonly cancelando = signal(false);
 
@@ -105,6 +118,10 @@ export class EncomiendaSeguimientoPage implements ViewDidEnter, ViewWillLeave, A
     ];
   });
 
+  readonly guia = computed(() => guiaLegible(this.paquete()?.numero_guia));
+  readonly novedades = computed(() => this.paquete()?.novedades ?? []);
+  readonly hora = hora;
+
   readonly puedeCancelar = computed(() => {
     const e = this.servicio()?.estado_codigo;
     return e === 'asignado' || e === 'en_origen';
@@ -128,12 +145,11 @@ export class EncomiendaSeguimientoPage implements ViewDidEnter, ViewWillLeave, A
   }
 
   ngAfterViewInit(): void {
-    this.medidor = new ResizeObserver(() => this.altoHoja.set(this.hojaRef().nativeElement.offsetHeight));
-    this.medidor.observe(this.hojaRef().nativeElement);
+    this.hojaMapa.iniciar(this.gestos, 'hoja-encomienda');
   }
 
   ngOnDestroy(): void {
-    this.medidor?.disconnect();
+    this.hojaMapa.destruir();
     clearInterval(this.sondeo);
   }
 
@@ -188,7 +204,10 @@ export class EncomiendaSeguimientoPage implements ViewDidEnter, ViewWillLeave, A
   async enviarCodigo(): Promise<void> {
     const c = this.servicio()?.codigo_entrega;
     if (!c) return;
-    const texto = `Te envío un paquete por MoviFY. Cuando llegue, dale al conductor este código de entrega: ${c}`;
+    const guia = this.paquete()?.numero_guia;
+    const texto =
+      `Te envío un paquete por MoviFY${guia ? ` (guía ${guiaLegible(guia)})` : ''}. ` +
+      `Cuando llegue, dale al conductor este código de entrega: ${c}`;
     if (navigator.share) {
       await navigator.share({ text: texto }).catch(() => undefined);
       return;
@@ -229,6 +248,8 @@ export class EncomiendaSeguimientoPage implements ViewDidEnter, ViewWillLeave, A
       this.servicio.set(s);
       this.error.set('');
       if (antes !== s.estado_codigo) this.envio.historial(this.id).then((h) => this.historial.set(h)).catch(() => undefined);
+      // Guía y novedades del conductor (destinatario ausente, dirección incorrecta…)
+      this.envio.paquete(this.id).then((p) => this.paquete.set(p)).catch(() => undefined);
 
       switch (s.estado_codigo) {
         case 'finalizado':

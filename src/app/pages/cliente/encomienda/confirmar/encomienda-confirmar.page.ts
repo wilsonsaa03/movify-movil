@@ -8,6 +8,7 @@ import { FormaPagoComponent } from '../../../../componentes/forma-pago/forma-pag
 import { MapaCiudadComponent, PuntoMapa } from '../../../../componentes/mapa-ciudad/mapa-ciudad.component';
 import { LugaresService } from '../../../../servicios/lugares.service';
 import { EncomiendaService, nombrePaquete } from '../../../../servicios/encomienda.service';
+import { TipoVehiculo } from '../../../../servicios/viaje.service';
 
 /**
  * Encomienda 3 · Confirma tu envío.
@@ -41,7 +42,23 @@ export class EncomiendaConfirmarPage implements ViewDidEnter, AfterViewInit, OnD
     const d = this.envio.destino();
     return d ? { lat: d.lat, lng: d.lng, nombre: d.barrio ?? d.nombre } : null;
   });
-  readonly titulo = computed(() => nombrePaquete(this.envio.tamano() === 'mediano' ? 'mediano' : 'pequeno', this.envio.fragil()));
+  readonly verDesglose = signal(false);
+  readonly opciones = computed(() => this.envio.cotizacion()?.opciones ?? []);
+  readonly elegida = computed(() => this.envio.opcionElegida());
+  /** Uno: "Pequeño · Frágil". Varios: "3 paquetes" (el peso va en la línea de abajo). */
+  readonly titulo = computed(() => {
+    const todos = this.envio.todos();
+    if (todos.length > 1) return `${todos.length} paquetes`;
+    const b = todos[0];
+    return nombrePaquete(b?.tipo === 'mediano' ? 'mediano' : 'pequeno', !!b?.fragil);
+  });
+  /** "13,1 kg · " cuando son varios paquetes (peso facturable de la opción elegida). */
+  readonly pesoTexto = computed(() => {
+    const todos = this.envio.todos();
+    if (todos.length < 2) return '';
+    const kg = this.elegida()?.peso_facturable_kg ?? todos.reduce((a, b) => a + b.peso_kg, 0);
+    return `${Number(kg).toString().replace('.', ',')} kg · `;
+  });
   readonly paraQuien = computed(() => (this.envio.recibeYo() ? 'Lo recibes tú' : `Para ${this.envio.nombreRecibe().trim()}`));
 
   ngAfterViewInit(): void {
@@ -54,7 +71,7 @@ export class EncomiendaConfirmarPage implements ViewDidEnter, AfterViewInit, OnD
   }
 
   ionViewDidEnter(): void {
-    if (!this.envio.origen() || !this.envio.destino() || !this.envio.contenido().trim()) {
+    if (!this.envio.origen() || !this.envio.destino() || this.envio.todos().length === 0) {
       this.nav.navigateRoot('/cliente/encomienda', { animationDirection: 'back' });
       return;
     }
@@ -64,6 +81,19 @@ export class EncomiendaConfirmarPage implements ViewDidEnter, AfterViewInit, OnD
   }
 
   volver(): void {
+    this.nav.back();
+  }
+
+  elegirVehiculo(v: TipoVehiculo): void {
+    Haptics.impact({ style: ImpactStyle.Light }).catch(() => undefined);
+    this.envio.elegirVehiculo(v);
+  }
+
+  nombreVehiculo(v: string): string {
+    return v === 'taxi' ? 'Taxi' : v === 'moto' ? 'Moto' : v;
+  }
+
+  editarPaquetes(): void {
     this.nav.back();
   }
 
@@ -112,6 +142,11 @@ export class EncomiendaConfirmarPage implements ViewDidEnter, AfterViewInit, OnD
     try {
       const c = await this.envio.cotizar();
       this.etiqueta.set(`${c.min} min · ${c.km.toFixed(1).replace('.', ',')} km`);
+      // Ningún vehículo puede llevarla (peso, medidas, tamaño): se dice por qué
+      if (!this.envio.precio()) {
+        const motivo = this.opciones().find((o) => o.motivo)?.motivo;
+        this.error.set(`${motivo ?? 'No tenemos un vehículo para este envío'}. Edita los paquetes para continuar.`);
+      }
     } catch (e) {
       this.error.set((e as ErrorApi).message || 'No pudimos calcular el precio.');
     } finally {

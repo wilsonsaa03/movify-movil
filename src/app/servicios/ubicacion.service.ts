@@ -37,6 +37,11 @@ const ENTRE_CONSULTAS_MS = 1500;
 export class UbicacionService {
   readonly ubicacion = signal<MiUbicacion | null>(this.leerGuardada());
   readonly estado = signal<EstadoUbicacion>(this.ubicacion() ? 'lista' : 'buscando');
+  /**
+   * Velocidad (m/s) y rumbo (grados, 0 = norte) de la última lectura del GPS del celular. null si el GPS no los
+   * da (muchos celulares no los mandan detenidos) o si la posición llegó del GPS en segundo plano.
+   */
+  readonly movimiento = signal<{ velocidad: number | null; rumbo: number | null; en: number } | null>(null);
 
   private vigilancia: number | null = null;
   private seguidores = 0;
@@ -96,8 +101,13 @@ export class UbicacionService {
 
   /** Mueve el punto de una vez y, si se desplazó lo suficiente, busca el barrio y la dirección nuevos. */
   private aplicar(p: GeolocationPosition): Promise<void> {
-    const { latitude: lat, longitude: lng, accuracy } = p.coords;
+    const { latitude: lat, longitude: lng, accuracy, speed, heading } = p.coords;
     const previa = this.ubicacion();
+    this.movimiento.set({
+      velocidad: typeof speed === 'number' && Number.isFinite(speed) ? speed : null,
+      rumbo: typeof heading === 'number' && Number.isFinite(heading) ? heading : null,
+      en: Date.now(),
+    });
     this.guardar({
       lat,
       lng,

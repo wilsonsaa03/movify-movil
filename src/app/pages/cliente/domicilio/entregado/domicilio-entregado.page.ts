@@ -7,6 +7,7 @@ import { pesos } from '../../../../core/formato';
 import { IconoComponent } from '../../../../componentes/icono/icono.component';
 import { PagoServicioComponent } from '../../../../componentes/pago-servicio/pago-servicio.component';
 import { VerFotoEntregaComponent } from '../../../../componentes/foto-entrega/ver-foto-entrega.component';
+import { esDigital } from '../../../../servicios/pagos.service';
 import { PasoHistorial, hora } from '../../../../servicios/encomienda.service';
 import { DetalleDomicilio, DomicilioService, iconoPedido, tituloPedido } from '../../../../servicios/domicilio.service';
 
@@ -33,6 +34,11 @@ export class DomicilioEntregadoPage implements ViewDidEnter {
   readonly error = signal('');
   readonly pesos = pesos;
   id = 0;
+
+  /** Lo avisa el componente de pago: true = ya pagó, eligió efectivo o no le toca pagar. */
+  readonly pagoSaldado = signal<boolean | null>(null);
+  /** Con Nequi, tarjeta, PSE… no se sigue hasta pagar (o elegir pagar en efectivo). */
+  readonly debePagar = computed(() => esDigital(this.servicio()?.metodo_pago) && this.pagoSaldado() !== true);
 
   readonly icono = computed(() => iconoPedido(this.servicio()?.categoria));
   readonly lugar = computed(() => this.servicio()?.establecimiento ?? tituloPedido(this.servicio()?.categoria));
@@ -70,7 +76,7 @@ export class DomicilioEntregadoPage implements ViewDidEnter {
   }
 
   async enviarCalificacion(): Promise<void> {
-    if (!this.estrellas() || this.calificando()) return;
+    if (!this.estrellas() || this.calificando() || this.debePagar()) return;
     this.calificando.set(true);
     this.error.set('');
     try {
@@ -85,6 +91,7 @@ export class DomicilioEntregadoPage implements ViewDidEnter {
   }
 
   alInicio(): void {
+    if (this.debePagar()) return;
     this.nav.navigateRoot('/cliente', { animationDirection: 'back' });
   }
 

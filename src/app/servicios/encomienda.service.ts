@@ -30,6 +30,55 @@ export const PROHIBIDOS = [
   'Líquidos inflamables o productos peligrosos',
 ];
 
+/** Peso que se asume si la persona no lo escribe (kg). */
+export const PESO_TIPICO: Record<Tamano, number> = { sobre: 0.5, pequeno: 2, mediano: 5 };
+/** Bultos que la app deja agregar (el backend tiene su propio tope configurable). */
+export const MAX_BULTOS = 10;
+
+/** Un paquete ya agregado a la encomienda (V25: varios bultos). */
+export interface BultoBorrador {
+  tipo: Tamano;
+  contenido: string;
+  fragil: boolean;
+  peso_kg: number;
+  largo_cm: number | null;
+  ancho_cm: number | null;
+  alto_cm: number | null;
+  valor_declarado: number | null;
+}
+
+/** POST /api/encomiendas/cotizar → una opción por vehículo. */
+export interface LineaPrecio {
+  concepto: string;
+  detalle: string;
+  valor: number;
+}
+export interface OpcionEncomienda {
+  tipo_vehiculo: TipoVehiculo;
+  disponible: boolean;
+  motivo: string | null;
+  bultos: number;
+  peso_real_kg: number;
+  peso_volumetrico_kg: number;
+  peso_facturable_kg: number;
+  desglose: LineaPrecio[];
+  valor_estimado: number;
+}
+export interface CotizacionEncomienda {
+  distancia_km: number;
+  duracion_min: number;
+  opciones: OpcionEncomienda[];
+  kg_incluidos: number;
+  max_bultos: number;
+}
+
+/** "2,5" o "2.5" → 2.5; vacío → null; texto inválido → NaN. */
+export function numero(v: string): number | null {
+  const t = v.trim().replace(',', '.');
+  if (!t) return null;
+  return /^\d+(\.\d+)?$/.test(t) ? Number(t) : NaN;
+}
+
 /** POST /api/servicios con tipo "encomienda". */
 export interface EncomiendaCreada {
   id: number;
@@ -78,6 +127,28 @@ export interface DatosPaquete {
   fragil: boolean;
   entregado_a: string | null;
   paga_destinatario: boolean;
+  // V25
+  numero_guia?: string | null;
+  bultos?: number;
+  peso_facturable_kg?: number | null;
+  instrucciones_entrega?: string | null;
+  paquetes?: { numero: number; tipo: string; descripcion: string | null; peso_kg: number; fragil: boolean }[];
+  cotizacion?: { desglose: LineaPrecio[]; valor_estimado: number } | null;
+  novedades?: Novedad[];
+}
+
+/** Algo que reportó el conductor en la recogida o la entrega (V25). */
+export interface Novedad {
+  tipo: string;
+  etapa: 'recogida' | 'entrega';
+  titulo: string;
+  nota?: string;
+  creado_en: string;
+}
+
+/** "MVF4K7Q2ZP9XT" → "MVF-4K7Q2-ZP9XT" (más fácil de dictar). */
+export function guiaLegible(g: string | null | undefined): string {
+  return g && g.length === 13 ? `${g.slice(0, 3)}-${g.slice(3, 8)}-${g.slice(8)}` : (g ?? '');
 }
 
 /** GET /api/servicios/{id}/historial */
@@ -103,18 +174,32 @@ export class EncomiendaService {
   readonly nombreRecibe = signal('');
   readonly celularRecibe = signal('');
 
-  // Encomienda 2 · Paquete
+  // Encomienda 2 · Paquete (el que se está escribiendo) y los que ya se agregaron
   readonly tamano = signal<Tamano>('pequeno');
   readonly contenido = signal('');
   readonly fragil = signal(false);
+  readonly peso = signal('');
+  readonly largo = signal('');
+  readonly ancho = signal('');
+  readonly alto = signal('');
+  readonly valorDeclarado = signal('');
+  readonly bultos = signal<BultoBorrador[]>([]);
 
   // Encomienda 3 · Confirmar
   readonly pagaDestinatario = signal(false);
   readonly precio = signal<number | null>(null);
+  readonly cotizacion = signal<CotizacionEncomienda | null>(null);
+  /** Vehículo que eligió el cliente (o el que propone la app según el tamaño). */
+  readonly vehiculoElegido = signal<TipoVehiculo | null>(null);
   readonly pedido = signal<EncomiendaCreada | null>(null);
 
   readonly opcionTamano = computed(() => TAMANOS.find((t) => t.id === this.tamano())!);
-  readonly vehiculo = computed<TipoVehiculo>(() => this.opcionTamano().vehiculo);
+  /** Lo que propone el tamaño: si algún paquete es mediano, va en taxi. */
+  private readonly vehiculoPorTamano = computed<TipoVehiculo>(() =>
+    this.bultos().some((b) => b.tipo === 'mediano') ? 'taxi' : this.opcionTamano().vehiculo,
+  );
+  readonly vehiculo = computed<TipoVehiculo>(() => this.vehiculoElegido() ?? this.vehiculoPorTamano());
+  readonly opcionElegida = computed(() => this.cotizacion()?.opciones.find((o) => o.tipo_vehiculo === this.vehiculo()) ?? null);
   /** Primer nombre de quien recibe ("Luisa"), para los textos. */
   readonly primerNombre = computed(() => (this.recibeYo() ? 'ti' : this.nombreRecibe().trim().split(/\s+/)[0] || 'quien recibe'));
 
@@ -127,26 +212,95 @@ export class EncomiendaService {
     return (this.sesion.datos()?.telefono ?? '').replace(/^\+57/, '');
   }
 
-  /** Precio fijo de la tarifa de encomienda para el vehículo que exige el tamaño. */
+  /** El paquete que se está escribiendo, ya con números (null si falta qué hay adentro). */
+  bultoActual(): BultoBorrador | null {
+    const contenido = this.contenido().trim();
+    if (!contenido) return null;
+    const medidas = [numero(this.largo()), numero(this.ancho()), numero(this.alto())];
+    const completas = medidas.every((m) => m !== null && !Number.isNaN(m));
+    return {
+      tipo: this.tamano(),
+      contenido,
+      fragil: this.fragil(),
+      peso_kg: numero(this.peso()) ?? PESO_TIPICO[this.tamano()],
+      largo_cm: completas ? medidas[0] : null,
+      ancho_cm: completas ? medidas[1] : null,
+      alto_cm: completas ? medidas[2] : null,
+      valor_declarado: numero(this.valorDeclarado()) || null,
+    };
+  }
+
+  /** Guarda el paquete escrito en la lista y deja el formulario listo para el siguiente. */
+  agregarActual(): void {
+    const b = this.bultoActual();
+    if (!b) return;
+    this.bultos.update((l) => [...l, b]);
+    this.limpiarActual();
+  }
+
+  quitar(i: number): void {
+    this.bultos.update((l) => l.filter((_, j) => j !== i));
+    this.cotizacion.set(null);
+    this.precio.set(null);
+  }
+
+  /** Todos los paquetes que se van a enviar (los agregados + el que está escrito). */
+  todos(): BultoBorrador[] {
+    const actual = this.bultoActual();
+    return actual ? [...this.bultos(), actual] : this.bultos();
+  }
+
+  /**
+   * Precio con desglose por vehículo (POST /api/encomiendas/cotizar). Si el vehículo que propone el tamaño no
+   * puede llevarla (peso, medidas), se elige el primero que sí. El backend cobra exactamente lo cotizado.
+   */
   async cotizar(): Promise<{ precio: number; km: number; min: number }> {
     const o = this.origen()!;
     const d = this.destino()!;
-    const c = await this.api.get<{ distancia_km: number; duracion_min: number; opciones: { valor_estimado: number }[] }>(
-      `/tarifas/cotizar?tipo_servicio=encomienda&tipo_vehiculo=${this.vehiculo()}` +
-        `&origen_lat=${o.lat}&origen_lng=${o.lng}&destino_lat=${d.lat}&destino_lng=${d.lng}`,
-    );
-    const precio = Number(c.opciones[0]?.valor_estimado) || 0;
-    this.precio.set(precio);
+    const c = await this.api.post<CotizacionEncomienda>('/encomiendas/cotizar', {
+      origen_lat: o.lat,
+      origen_lng: o.lng,
+      destino_lat: d.lat,
+      destino_lng: d.lng,
+      paquetes: this.cuerpoBultos(),
+    });
+    this.cotizacion.set(c);
+    const actual = c.opciones.find((x) => x.tipo_vehiculo === this.vehiculo());
+    if (!actual?.disponible) {
+      const otra = c.opciones.find((x) => x.disponible);
+      if (otra) this.vehiculoElegido.set(otra.tipo_vehiculo);
+    }
+    const precio = this.opcionElegida()?.disponible ? Number(this.opcionElegida()!.valor_estimado) : 0;
+    this.precio.set(precio || null);
     return { precio, km: Number(c.distancia_km), min: Number(c.duracion_min) };
+  }
+
+  elegirVehiculo(v: TipoVehiculo): void {
+    const o = this.cotizacion()?.opciones.find((x) => x.tipo_vehiculo === v);
+    if (!o?.disponible) return;
+    this.vehiculoElegido.set(v);
+    this.precio.set(Number(o.valor_estimado));
+  }
+
+  private cuerpoBultos(): Record<string, unknown>[] {
+    return this.todos().map((b) => ({
+      tipo: b.tipo,
+      peso_kg: b.peso_kg,
+      largo_cm: b.largo_cm,
+      ancho_cm: b.ancho_cm,
+      alto_cm: b.alto_cm,
+      valor_declarado: b.valor_declarado,
+      fragil: b.fragil,
+      descripcion: b.contenido.slice(0, 120),
+    }));
   }
 
   async pedir(): Promise<EncomiendaCreada> {
     const o = this.origen()!;
     const d = this.destino()!;
-    const t = this.opcionTamano();
     const s = await this.api.post<EncomiendaCreada>('/servicios', {
       tipo: 'encomienda',
-      tipo_vehiculo: t.vehiculo,
+      tipo_vehiculo: this.vehiculo(),
       // Si paga quien recibe, es en efectivo (el backend lo exige)
       metodo_pago: this.pagaDestinatario() ? 'efectivo' : this.pagos.preferida(),
       origen_lat: o.lat,
@@ -157,12 +311,14 @@ export class EncomiendaService {
       destino_lng: d.lng,
       destino: d.detalle ? `${d.nombre}, ${d.detalle}` : d.nombre,
       destino_barrio: d.barrio,
-      descripcion: this.contenido().trim(),
+      descripcion: this.todos()
+        .map((b) => b.contenido)
+        .join(', ')
+        .slice(0, 300),
       nombre_remitente: this.miNombre(),
       nombre_destinatario: this.recibeYo() ? this.miNombre() : this.nombreRecibe().trim(),
       telefono_destinatario: this.recibeYo() ? this.miCelular() : this.celularRecibe(),
-      tipo_paquete: t.id,
-      fragil: this.fragil(),
+      paquetes: this.cuerpoBultos(),
       paga_destinatario: this.pagaDestinatario(),
     });
     this.pedido.set(s);
@@ -195,10 +351,27 @@ export class EncomiendaService {
     this.recibeYo.set(false);
     this.nombreRecibe.set('');
     this.celularRecibe.set('');
-    this.contenido.set('');
-    this.fragil.set(false);
+    this.limpiarActual();
+    this.bultos.set([]);
     this.pagaDestinatario.set(false);
     this.precio.set(null);
+    this.cotizacion.set(null);
+    this.vehiculoElegido.set(null);
+  }
+
+  private limpiarActual(): void {
+    this.contenido.set('');
+    this.fragil.set(false);
+    this.peso.set('');
+    this.largo.set('');
+    this.ancho.set('');
+    this.alto.set('');
+    this.valorDeclarado.set('');
+  }
+
+  /** Registra una novedad de la recogida o la entrega (solo el conductor asignado). */
+  reportarNovedad(id: number, tipo: string, nota: string | null, lat?: number, lng?: number): Promise<Novedad> {
+    return this.api.post<Novedad>(`/servicios/${id}/encomienda/novedades`, { tipo, nota, lat: lat ?? null, lng: lng ?? null });
   }
 }
 

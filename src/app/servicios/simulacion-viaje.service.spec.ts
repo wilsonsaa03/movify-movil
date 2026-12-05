@@ -5,6 +5,7 @@ import { NavController } from '@ionic/angular';
 import { environment } from '../../environments/environment';
 import { RutaMedida, metros, recorridoEn, rumbo } from '../componentes/mapa-ciudad/animar-por-ruta';
 import { girarHacia } from '../componentes/mapa-ciudad/mapa-ciudad.component';
+import { PerfilVelocidad } from '../componentes/mapa-ciudad/perfil-velocidad';
 import { EstadoSimulacion, SimulacionViajeService } from './simulacion-viaje.service';
 
 const API = environment.apiUrl;
@@ -99,28 +100,39 @@ describe('SimulacionViajeService', () => {
     http.verify();
   });
 
-  it('entre lecturas mueve el vehículo con la velocidad del backend, sobre la ruta', () => {
+  it('entre lecturas mueve el vehículo con la velocidad del backend y su perfil (arranca suave), sobre la ruta', () => {
     sim.aplicar(estado({ recorrido_m: 0, velocidad_kmh: 36 }), 1000);
     const r = sim.recorrido()!;
+    const perfil = new PerfilVelocidad(new RutaMedida(CALLE.map(([lat, lng]) => ({ lat, lng }))));
     expect(r.version).toBe(1);
-    // 36 km/h = 10 m/s → a los 5 s lleva 50 m (sobre la primera calle, rumbo este)
+    // 36 km/h = 10 m/s de crucero → a los 5 s lleva 50 m "virtuales": menos metros reales porque arranca suave
     const p = r.posicion(6000);
-    expect(p.recorrido).toBeCloseTo(50, 6);
+    expect(p.recorrido).toBeCloseTo(perfil.aReal(50), 6);
+    expect(p.recorrido).toBeGreaterThan(10);
+    expect(p.recorrido).toBeLessThan(50);
     expect(p.punto.lat).toBe(0);
     expect(p.rumbo).toBeCloseTo(90, 3);
     expect(sim.minutos()).toBe(1);
     expect(sim.restanteKm()).toBeCloseTo((3 * TRAMO) / 1000, 6);
+    // Va más despacio al arrancar que a crucero, y quieto en pausa
+    expect(sim.velocidadEn(1000)).toBeCloseTo(36 * 0.2, 6);
+    sim.aplicar(estado({ estado: 'pausada', recorrido_m: 30 }), 7000);
+    expect(sim.velocidadEn(9000)).toBe(0);
   });
 
   it('una lectura nueva que no cuadra exacto se suaviza (no salta) y después coincide', () => {
     sim.aplicar(estado({ recorrido_m: 0 }), 0);
     const r = sim.recorrido()!;
-    expect(r.posicion(2000).recorrido).toBeCloseTo(20, 6);
-    // El backend dice 18 m (el reloj local iba 2 m adelantado)
-    sim.aplicar(estado({ recorrido_m: 18 }), 2000);
+    const perfil = new PerfilVelocidad(new RutaMedida(CALLE.map(([lat, lng]) => ({ lat, lng }))));
+    const a2s = r.posicion(2000).recorrido;
+    expect(a2s).toBeCloseTo(perfil.aReal(20), 6);
+    // El backend dice 2 m menos (el reloj local iba adelantado)
+    const backend = a2s - 2;
+    sim.aplicar(estado({ recorrido_m: backend }), 2000);
     expect(sim.recorrido()).toBe(r); // misma ruta: no se rearma
-    expect(r.posicion(2000).recorrido).toBeCloseTo(20, 6); // en el instante del cambio no salta
-    expect(r.posicion(7000).recorrido).toBeCloseTo(18 + 50, 1); // 5 s después ya coincide con el backend
+    expect(r.posicion(2000).recorrido).toBeCloseTo(a2s, 6); // en el instante del cambio no salta
+    // 5 s después ya coincide con lo que calcula el backend desde su lectura
+    expect(r.posicion(7000).recorrido).toBeCloseTo(perfil.aReal(perfil.aVirtual(backend) + 50), 1);
   });
 
   it('en pausa no avanza; con ruta nueva (cambio de destino) se rearma', () => {

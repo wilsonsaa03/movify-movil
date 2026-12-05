@@ -1,6 +1,7 @@
 import { AfterViewInit, Component, ElementRef, OnDestroy, computed, inject, signal, viewChild, effect, untracked } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
-import { AlertController, IonContent, IonFooter, NavController, ToastController, ViewDidEnter, ViewWillLeave } from '@ionic/angular';
+import { AlertController, GestureController, IonContent, IonFooter, NavController, ToastController, ViewDidEnter, ViewWillLeave } from '@ionic/angular';
+import { HojaDeslizable } from '../../../../componentes/hoja-deslizable';
 import { Haptics, NotificationType } from '@capacitor/haptics';
 import { ErrorApi } from '../../../../core/api.service';
 import { IconoComponent } from '../../../../componentes/icono/icono.component';
@@ -49,14 +50,19 @@ export class ViajeEnCaminoPage implements ViewDidEnter, ViewWillLeave, AfterView
   private versionVigilada = -1;
   private readonly viajes = inject(ViajeActivoService);
   private readonly hojaRef = viewChild.required<ElementRef<HTMLElement>>('hoja');
+  private readonly cabezaRef = viewChild<ElementRef<HTMLElement>>('cabeza');
   private readonly sos = viewChild(BotonSosComponent);
-  private medidor?: ResizeObserver;
+  private readonly gestos = inject(GestureController);
+  /** Se baja para ver el mapa completo (queda el conductor y la placa). */
+  readonly hojaMapa = new HojaDeslizable(
+    () => this.hojaRef().nativeElement,
+    () => this.cabezaRef()?.nativeElement,
+  );
 
   readonly v = signal<ViajeActivo | null>(null);
   readonly camino = signal<PuntoMapa[]>([]);
   readonly minutos = signal<number | null>(null);
   readonly falta = signal<number | null>(null);
-  readonly altoHoja = signal(0);
   readonly cancelando = signal(false);
   readonly compartiendo = signal(false);
   readonly error = signal('');
@@ -160,12 +166,11 @@ export class ViajeEnCaminoPage implements ViewDidEnter, ViewWillLeave, AfterView
   }
 
   ngAfterViewInit(): void {
-    this.medidor = new ResizeObserver(() => this.altoHoja.set(this.hojaRef().nativeElement.offsetHeight));
-    this.medidor.observe(this.hojaRef().nativeElement);
+    this.hojaMapa.iniciar(this.gestos, 'hoja-viaje');
   }
 
   ngOnDestroy(): void {
-    this.medidor?.disconnect();
+    this.hojaMapa.destruir();
     clearInterval(this.sondeo);
     clearInterval(this.reloj);
     this.soltarFoto();

@@ -76,6 +76,11 @@
             }
           </section>
         }
+
+        <!-- Encomienda: quien envía no aparece, la dirección no coincide… (queda registrado y se le avisa al cliente) -->
+        @if (s.tipo_servicio === 'encomienda') {
+          <app-novedad-encomienda class="entra" style="--d: 100ms" [servicioId]="id" etapa="recogida" />
+        }
       } @else {
         <div class="esqueleto" aria-label="Cargando el viaje"></div>
       }

@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit, computed, inject, input, signal } from '@angular/core';
+import { Component, OnDestroy, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { Haptics, NotificationType } from '@capacitor/haptics';
 import { ErrorApi } from '../../core/api.service';
 import { pesos } from '../../core/formato';
@@ -8,6 +8,19 @@ import { BancoPse, EstadoPagoServicio, MetodoDigital, MetodoPago, NOMBRE_METODO,
 
 /** Mientras un cobro está pendiente se pregunta cómo va (además del aviso por WebSocket). */
 const SONDEO_MS = 3000;
+
+/**
+ * ¿Ya quedó resuelto el pago del servicio para el cliente?
+ * Efectivo, pago aprobado, "mejor pago en efectivo" (cobro cancelado) o un servicio que no le toca pagar → sí.
+ * Medio digital sin pagar, rechazado o esperando la aprobación → no.
+ */
+export function pagoSaldado(p: EstadoPagoServicio): boolean {
+  if (!esDigital(p.metodo_pago)) return true;
+  const estado = p.pago?.estado;
+  if (estado === 'aprobado' || estado === 'cancelado') return true;
+  if (estado === 'pendiente') return false;
+  return !p.puede_pagar;
+}
 
 /**
  * Pago del servicio terminado, por el medio que el cliente eligió al pedir:
@@ -121,7 +134,7 @@ const SONDEO_MS = 3000;
               } @else if (!p.pago || p.pago.estado === 'cancelado' || p.metodo_pago === 'efectivo') {
                 <p>Pagas {{ pesos(p.monto) }} en efectivo al conductor.</p>
               }
-              @if (p.pago && p.pago.estado !== 'cancelado' && p.metodo_pago !== 'efectivo') {
+              @if (p.puede_pagar && esDigital(p.metodo_pago)) {
                 <button type="button" class="enlace" [disabled]="ocupado()" (click)="enEfectivo()">Mejor pago en efectivo</button>
               }
             }
@@ -164,6 +177,11 @@ export class PagoServicioComponent implements OnInit, OnDestroy {
   private readonly tiempoReal = inject(TiempoRealService);
   readonly servicioId = input.required<number>();
   readonly rol = input<'cliente' | 'conductor'>('cliente');
+  /**
+   * true cuando el cliente ya no debe nada por la app: pagó, eligió efectivo o no le toca pagar.
+   * false mientras falte pagar con el medio digital (sin intentar, rechazado o esperando la aprobación).
+   */
+  readonly saldado = output<boolean>();
 
   readonly e = signal<EstadoPagoServicio | null>(null);
   readonly metodo = signal<MetodoDigital>('nequi');
@@ -355,6 +373,7 @@ export class PagoServicioComponent implements OnInit, OnDestroy {
   private aplicar(p: EstadoPagoServicio): void {
     const primera = this.e() === null;
     this.e.set(p);
+    this.saldado.emit(pagoSaldado(p));
     if (primera && esDigital(p.metodo_pago)) {
       this.metodo.set(p.metodo_pago);
       if (p.metodo_pago === 'pse' && !this.bancosPedidos) {

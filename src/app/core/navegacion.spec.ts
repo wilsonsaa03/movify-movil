@@ -1,4 +1,4 @@
-import { appNavegacion, guardarAppNavegacion, navegarA, urlNavegacion } from './navegacion';
+import { appNavegacion, guardarAppNavegacion, navegarA, nombreAppNavegacion, paramsNavegacion, urlNavegacion } from './navegacion';
 
 describe('Navegación con Google Maps o Waze', () => {
   beforeEach(() => localStorage.clear());
@@ -25,5 +25,28 @@ describe('Navegación con Google Maps o Waze', () => {
     const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
     expect(navegarA(null, -77)).toBe(false);
     expect(abrir).not.toHaveBeenCalled();
+  });
+
+  it('con MoviFY elegido, "Abrir en…" usa Google Maps salvo que se pida Waze', () => {
+    const abrir = vi.spyOn(window, 'open').mockReturnValue(null);
+    guardarAppNavegacion('movify');
+    navegarA(3.88, -77.03);
+    navegarA(3.88, -77.03, 'waze');
+    expect(abrir.mock.calls[0][0]).toContain('google.com/maps');
+    expect(abrir.mock.calls[1][0]).toContain('waze.com');
+    expect(nombreAppNavegacion('movify')).toBe('MoviFY');
+  });
+
+  it('arma los datos de la navegación de MoviFY (con la parada si falta)', () => {
+    expect(paramsNavegacion({ id: 7, lat: 3.88, lng: -77.03, nombre: 'Muelle', fase: 'destino', parada: { lat: 3.881, lng: -77.031 } })).toEqual({
+      id: 7,
+      lat: 3.88,
+      lng: -77.03,
+      fase: 'destino',
+      nombre: 'Muelle',
+      plat: 3.881,
+      plng: -77.031,
+    });
+    expect(paramsNavegacion({ id: 7, lat: null, lng: -77, fase: 'recogida' })).toBeNull();
   });
 });

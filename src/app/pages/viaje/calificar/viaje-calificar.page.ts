@@ -7,6 +7,7 @@ import { pesos } from '../../../core/formato';
 import { IconoComponent } from '../../../componentes/icono/icono.component';
 import { PagoServicioComponent } from '../../../componentes/pago-servicio/pago-servicio.component';
 import { hora } from '../../../servicios/encomienda.service';
+import { esDigital } from '../../../servicios/pagos.service';
 import { ViajeActivo, ViajeActivoService, iniciales, primerNombre } from '../../../servicios/viaje-activo.service';
 
 type Rol = 'conductor' | 'cliente';
@@ -47,6 +48,13 @@ export class ViajeCalificarPage implements ViewDidEnter {
   readonly bloquear = signal(false);
   readonly pesos = pesos;
   id = 0;
+
+  /** Lo avisa el componente de pago: true = ya pagó, eligió efectivo o no le toca pagar. */
+  readonly pagoSaldado = signal<boolean | null>(null);
+  /** Pasajero con Nequi, tarjeta, PSE…: no sigue hasta pagar el viaje (o elegir pagar en efectivo). */
+  readonly debePagar = computed(
+    () => this.rol === 'cliente' && esDigital(this.v()?.metodo_pago) && this.pagoSaldado() !== true,
+  );
 
   readonly ofrecerFavorito = computed(() => this.rol === 'cliente' && this.estrellas() >= 4 && !this.v()?.es_favorito);
   /** Con 1–2 estrellas, cualquiera de los dos puede desvincular al otro (como DiDi). */
@@ -109,7 +117,7 @@ export class ViajeCalificarPage implements ViewDidEnter {
   }
 
   async enviar(): Promise<void> {
-    if (!this.estrellas() || this.enviando()) return;
+    if (!this.estrellas() || this.enviando() || this.debePagar()) return;
     this.enviando.set(true);
     this.error.set('');
     // Los elogios van aparte (se cuentan en el perfil del otro); el comentario es solo lo que escribió
@@ -129,6 +137,7 @@ export class ViajeCalificarPage implements ViewDidEnter {
   }
 
   alInicio(): void {
+    if (this.debePagar()) return;
     this.nav.navigateRoot(this.rol === 'conductor' ? '/conductor/inicio' : '/cliente', { animationDirection: 'back' });
   }
 

@@ -87,6 +87,11 @@
           <p class="pedido entra" style="--d: 30ms"><app-icono [nombre]="tipo() === 'encomienda' ? 'encomienda' : 'domicilio'" /> {{ s.descripcion }}</p>
         }
 
+        <!-- Encomienda: destinatario ausente, dirección incorrecta… (queda registrado y se le avisa al cliente) -->
+        @if (tipo() === 'encomienda') {
+          <app-novedad-encomienda class="entra" style="--d: 40ms" [servicioId]="id" [etapa]="porRecoger() ? 'recogida' : 'entrega'" />
+        }
+
         <!-- Domicilio con compra: lo que dice la factura -->
         @if (compra() && !porRecoger()) {
           <label class="factura entra" style="--d: 50ms" [class.invalida]="!!error() && factura() === null">

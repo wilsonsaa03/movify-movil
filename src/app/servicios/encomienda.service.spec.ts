@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { NavController } from '@ionic/angular';
 import { environment } from '../../environments/environment';
-import { EncomiendaService, celularValido, nombrePaquete } from './encomienda.service';
+import { EncomiendaService, celularValido, guiaLegible, nombrePaquete, numero } from './encomienda.service';
 
 const API = environment.apiUrl;
 
@@ -46,19 +46,72 @@ describe('EncomiendaService', () => {
     expect(envio.vehiculo()).toBe('taxi');
   });
 
-  it('cotiza con la tarifa de encomienda del vehículo que exige el tamaño', async () => {
-    envio.tamano.set('mediano');
-    const p = envio.cotizar();
-    await esperar();
-    const req = http.expectOne((r) => r.url.startsWith(API + '/tarifas/cotizar'));
-    expect(req.request.url).toContain('tipo_servicio=encomienda');
-    expect(req.request.url).toContain('tipo_vehiculo=taxi');
-    req.flush({ distancia_km: 5.1, duracion_min: 15, opciones: [{ valor_estimado: '9000' }] });
-    await expect(p).resolves.toEqual({ precio: 9000, km: 5.1, min: 15 });
-    expect(envio.precio()).toBe(9000);
+  const opcion = (tipo: 'moto' | 'taxi', disponible: boolean, valor: number) => ({
+    tipo_vehiculo: tipo,
+    disponible,
+    motivo: disponible ? null : 'Un paquete mediano no cabe en la moto',
+    bultos: 1,
+    peso_real_kg: 5,
+    peso_volumetrico_kg: 0,
+    peso_facturable_kg: 5,
+    desglose: [{ concepto: 'Tarifa de la ruta', detalle: '5.1 km · 15 min', valor }],
+    valor_estimado: valor,
   });
 
-  it('pide la encomienda con quién recibe, el paquete y quién paga', async () => {
+  it('cotiza con desglose (POST /encomiendas/cotizar) y, si la moto no puede, elige el taxi', async () => {
+    envio.contenido.set('Ropa');
+    envio.tamano.set('pequeno');
+    envio.peso.set('');
+    const p = envio.cotizar();
+    await esperar();
+    const req = http.expectOne(API + '/encomiendas/cotizar');
+    expect(req.request.method).toBe('POST');
+    // Sin peso escrito se usa el típico del tamaño (pequeño = 2 kg)
+    expect(req.request.body.paquetes).toEqual([
+      { tipo: 'pequeno', peso_kg: 2, largo_cm: null, ancho_cm: null, alto_cm: null, valor_declarado: null, fragil: false, descripcion: 'Ropa' },
+    ]);
+    req.flush({ distancia_km: 5.1, duracion_min: 15, kg_incluidos: 5, max_bultos: 10, opciones: [opcion('moto', false, 7000), opcion('taxi', true, 9000)] });
+    await expect(p).resolves.toEqual({ precio: 9000, km: 5.1, min: 15 });
+    expect(envio.vehiculo()).toBe('taxi');
+    expect(envio.opcionElegida()?.desglose[0].concepto).toBe('Tarifa de la ruta');
+  });
+
+  it('arma varios paquetes: el agregado más el que se está escribiendo', () => {
+    envio.tamano.set('sobre');
+    envio.contenido.set('Contrato');
+    envio.peso.set('0,3');
+    envio.agregarActual();
+    expect(envio.contenido()).toBe('');
+    envio.tamano.set('mediano');
+    envio.contenido.set('Vajilla');
+    envio.peso.set('3');
+    envio.largo.set('40');
+    envio.ancho.set('40');
+    envio.alto.set('40');
+    envio.fragil.set(true);
+    const todos = envio.todos();
+    expect(todos).toHaveLength(2);
+    expect(todos[0]).toMatchObject({ tipo: 'sobre', peso_kg: 0.3, largo_cm: null });
+    expect(todos[1]).toMatchObject({ tipo: 'mediano', peso_kg: 3, largo_cm: 40, alto_cm: 40, fragil: true });
+    envio.quitar(0);
+    expect(envio.todos()).toHaveLength(1);
+  });
+
+  it('las medidas incompletas no se mandan (van las tres o ninguna)', () => {
+    envio.contenido.set('Caja');
+    envio.largo.set('30');
+    envio.ancho.set('');
+    expect(envio.bultoActual()).toMatchObject({ largo_cm: null, ancho_cm: null, alto_cm: null });
+  });
+
+  it('lee números con coma y detecta texto inválido', () => {
+    expect(numero('2,5')).toBe(2.5);
+    expect(numero('')).toBeNull();
+    expect(numero('dos')).toBeNaN();
+    expect(guiaLegible('MVF4K7Q2ZP9XT')).toBe('MVF-4K7Q2-ZP9XT');
+  });
+
+  it('pide la encomienda con quién recibe, los paquetes y quién paga', async () => {
     envio.nombreRecibe.set('Luisa Mosquera');
     envio.celularRecibe.set('310 555 0142');
     envio.contenido.set('Una caja de zapatos con ropa');
@@ -74,8 +127,7 @@ describe('EncomiendaService', () => {
       nombre_destinatario: 'Luisa Mosquera',
       telefono_destinatario: '310 555 0142',
       descripcion: 'Una caja de zapatos con ropa',
-      tipo_paquete: 'pequeno',
-      fragil: true,
+      paquetes: [{ tipo: 'pequeno', peso_kg: 2, fragil: true, descripcion: 'Una caja de zapatos con ropa' }],
       paga_destinatario: true,
     });
     req.flush({ id: 7, tarifa: 7000, conductores_notificados: 2, expira_busqueda_en: '', codigo_entrega: '5831' });

@@ -100,6 +100,217 @@
     padding: 0;
   }
 }
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+// ───── V25: paquetes ya agregados ─────
+// Tarjeta blanca: queda sobre la ola del encabezado y debe leerse bien
+.agregados {
+  position: relative;
+  z-index: 1;
+  padding: 12px 12px 14px;
+  border-radius: 22px;
+  background: #ffffff;
+  box-shadow: 0 6px 18px rgba($navy, 0.1);
+
+  .subtitulo {
+    margin-top: 0;
+  }
+}
+.agregados ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.agregado {
+  min-height: 60px;
+  padding: 8px 6px 8px 10px;
+  border: 2px solid #d5dee8;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #ffffff;
+
+  .textos b {
+    font-size: 15px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.disco.chico {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  flex-shrink: 0;
+
+  app-icono {
+    width: 20px;
+    height: 20px;
+  }
+}
+.quitar {
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  background: none;
+  color: $gris;
+  cursor: pointer;
+
+  app-icono {
+    width: 20px;
+    height: 20px;
+  }
+  &:active {
+    background: #f1f4f8;
+  }
+  &:focus-visible {
+    outline: 3px solid $teal;
+    outline-offset: 2px;
+  }
+}
+.paso {
+  margin: 10px 0 -4px;
+  padding-top: 14px;
+  border-top: 2px dashed #e4ebf2;
+  font-size: 17px;
+  font-weight: 800;
+
+  small {
+    font-size: 13px;
+    font-weight: 700;
+    color: $gris;
+  }
+}
+
+// Campo con unidad ("kg") o prefijo ("$")
+.con-unidad {
+  display: flex;
+  align-items: stretch;
+  border: 2px solid #d5dee8;
+  border-radius: 16px;
+  background: #f6f9fc;
+  overflow: hidden;
+
+  .entrada {
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+  }
+  .unidad {
+    padding: 0 16px;
+    display: grid;
+    place-items: center;
+    font-size: 15px;
+    font-weight: 800;
+    color: $gris;
+  }
+  &.prefijo .unidad {
+    padding-right: 0;
+  }
+  &:focus-within {
+    border-color: $teal;
+    background: #ffffff;
+    box-shadow: 0 0 0 4px rgba($teal, 0.15);
+  }
+  &.invalida {
+    border-color: #e5484d;
+    background: #fff5f5;
+  }
+}
+
+.mas {
+  .enlace {
+    min-height: 44px;
+  }
+}
+.mas-campos {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ayuda {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: $gris;
+}
+.medidas {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px;
+
+  legend {
+    padding: 0;
+  }
+  .entrada {
+    padding: 0 10px;
+    text-align: center;
+  }
+  span {
+    font-weight: 800;
+    color: $gris;
+  }
+}
+
+// Pie con dos botones: "Agregar otro paquete" (secundario) y "Ver tarifa"
+.pie.dos {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.otro {
+  min-height: 48px;
+  border: 2px solid $navy;
+  border-radius: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  color: $navy;
+  cursor: pointer;
+
+  svg {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
+    stroke-linecap: round;
+  }
+  &:active {
+    transform: translateY(1px);
+  }
+  &:focus-visible {
+    outline: 3px solid $teal;
+    outline-offset: 2px;
+  }
+}
+
 .enlace {
   padding: 0;
   border: 0;

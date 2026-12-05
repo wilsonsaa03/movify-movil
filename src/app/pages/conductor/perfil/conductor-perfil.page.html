@@ -369,9 +369,10 @@
         <div class="ajuste columna">
           <span class="textos">
             <b>App para navegar</b>
-            <small>Se abre con un toque en la recogida y durante el viaje</small>
+            <small>MoviFY navega giro a giro con voz; Google Maps y Waze se abren aparte</small>
           </span>
           <div class="segmentos" role="radiogroup" aria-label="App para navegar">
+            <button type="button" role="radio" [attr.aria-checked]="appNav() === 'movify'" [class.elegido]="appNav() === 'movify'" (click)="elegirNavegacion('movify')">MoviFY</button>
             <button type="button" role="radio" [attr.aria-checked]="appNav() === 'google'" [class.elegido]="appNav() === 'google'" (click)="elegirNavegacion('google')">Google Maps</button>
             <button type="button" role="radio" [attr.aria-checked]="appNav() === 'waze'" [class.elegido]="appNav() === 'waze'" (click)="elegirNavegacion('waze')">Waze</button>
           </div>

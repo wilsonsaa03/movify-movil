@@ -14,6 +14,29 @@
     </header>
 
     <main class="cuerpo">
+      <p class="sr-only" role="status" aria-live="polite">{{ aviso() }}</p>
+
+      @if (agregados().length) {
+        <section class="agregados entra" aria-labelledby="enc-agregados">
+          <h2 class="subtitulo" id="enc-agregados">En este envío ({{ agregados().length }})</h2>
+          <ul>
+            @for (b of agregados(); track $index; let i = $index) {
+              <li class="agregado">
+                <span class="disco chico"><app-icono [nombre]="icono(b.tipo)" /></span>
+                <span class="textos">
+                  <b>{{ i + 1 }}. {{ nombreTamano(b.tipo) }} · {{ b.contenido }}</b>
+                  <small>{{ resumen(b) }}</small>
+                </span>
+                <button type="button" class="quitar" [attr.aria-label]="'Quitar el paquete ' + (i + 1)" (click)="quitar(i)">
+                  <app-icono nombre="x" />
+                </button>
+              </li>
+            }
+          </ul>
+        </section>
+        <h2 class="paso entra">Paquete {{ numeroActual() }} <small>(opcional)</small></h2>
+      }
+
       <h2 class="subtitulo entra">Tamaño del paquete</h2>
       <div class="tamanos" role="radiogroup" aria-label="Tamaño del paquete">
         @for (t of tamanos; track t.id; let i = $index) {
@@ -45,8 +68,8 @@
           maxlength="120"
           autocomplete="off"
           placeholder="Ej.: una caja de zapatos con ropa"
-          [class.invalida]="(intento() && faltaContenido()) || !!prohibido()"
-          [attr.aria-invalid]="(intento() && faltaContenido()) || !!prohibido()"
+          [class.invalida]="(intento() && (faltaContenido() || actualVacio())) || !!prohibido()"
+          [attr.aria-invalid]="(intento() && (faltaContenido() || actualVacio())) || !!prohibido()"
           [attr.aria-describedby]="prohibido() ? 'enc-prohibido' : null"
           [value]="envio.contenido()"
           (input)="envio.contenido.set($any($event.target).value)"
@@ -55,8 +78,33 @@
           <p class="error" id="enc-prohibido" role="alert">
             No podemos llevar esto: menciona {{ cat }}. En MoviFY no se envían drogas, armas, dinero ni objetos robados.
           </p>
-        } @else if (intento() && faltaContenido()) {
+        } @else if (intento() && (faltaContenido() || actualVacio()) && !agregados().length) {
           <p class="error" role="alert">Cuéntale al conductor qué lleva.</p>
+        } @else if (intento() && actualVacio()) {
+          <p class="error" role="alert">Escribe qué lleva este paquete para agregarlo.</p>
+        }
+      </div>
+
+      <div class="entra" style="--d: 195ms">
+        <label class="subtitulo" for="enc-peso">Peso aproximado</label>
+        <div class="con-unidad" [class.invalida]="!!errorPeso()">
+          <input
+            id="enc-peso"
+            class="entrada"
+            type="text"
+            inputmode="decimal"
+            maxlength="6"
+            autocomplete="off"
+            [placeholder]="'Si no lo sabes, usamos ' + pesoTipico()"
+            [attr.aria-invalid]="!!errorPeso()"
+            [attr.aria-describedby]="errorPeso() ? 'enc-peso-error' : null"
+            [value]="envio.peso()"
+            (input)="envio.peso.set($any($event.target).value)"
+          />
+          <span class="unidad" aria-hidden="true">kg</span>
+        </div>
+        @if (errorPeso()) {
+          <p class="error" id="enc-peso-error" role="alert">{{ errorPeso() }}</p>
         }
       </div>
 
@@ -65,6 +113,40 @@
         <span class="caja" aria-hidden="true"><app-icono nombre="check" /></span>
         Es frágil, manéjalo con cuidado
       </label>
+
+      <div class="mas entra" style="--d: 225ms">
+        <button type="button" class="enlace" [attr.aria-expanded]="verMas()" aria-controls="enc-mas" (click)="verMas.set(!verMas())">
+          {{ verMas() ? 'Ocultar medidas y valor' : 'Agregar medidas y valor (opcional)' }}
+        </button>
+        @if (verMas()) {
+          <div id="enc-mas" class="mas-campos">
+            <p class="ayuda">Si el paquete es liviano pero grande, se cobra por su volumen.</p>
+            <fieldset class="medidas">
+              <legend class="etiqueta">Medidas (cm)</legend>
+              <input class="entrada" type="text" inputmode="decimal" maxlength="5" aria-label="Largo en centímetros" placeholder="Largo"
+                [value]="envio.largo()" (input)="envio.largo.set($any($event.target).value)" [class.invalida]="!!errorMedidas()" />
+              <span aria-hidden="true">×</span>
+              <input class="entrada" type="text" inputmode="decimal" maxlength="5" aria-label="Ancho en centímetros" placeholder="Ancho"
+                [value]="envio.ancho()" (input)="envio.ancho.set($any($event.target).value)" [class.invalida]="!!errorMedidas()" />
+              <span aria-hidden="true">×</span>
+              <input class="entrada" type="text" inputmode="decimal" maxlength="5" aria-label="Alto en centímetros" placeholder="Alto"
+                [value]="envio.alto()" (input)="envio.alto.set($any($event.target).value)" [class.invalida]="!!errorMedidas()" />
+            </fieldset>
+            @if (errorMedidas()) {
+              <p class="error" role="alert">{{ errorMedidas() }}</p>
+            }
+            <label class="etiqueta" for="enc-valor">Valor declarado</label>
+            <div class="con-unidad prefijo" [class.invalida]="!!errorValor()">
+              <span class="unidad" aria-hidden="true">$</span>
+              <input id="enc-valor" class="entrada" type="text" inputmode="numeric" autocomplete="off" placeholder="Cuánto vale lo que envías"
+                [value]="valorConPuntos()" (input)="escribirValor($any($event.target).value)" />
+            </div>
+            @if (errorValor()) {
+              <p class="error" role="alert">{{ errorValor() }}</p>
+            }
+          </div>
+        }
+      </div>
 
       <div class="prohibido entra" style="--d: 240ms">
         <p>
@@ -89,7 +171,13 @@
 </ion-content>
 
 <ion-footer class="ion-no-border">
-  <div class="pie">
+  <div class="pie dos">
+    @if (puedeAgregarOtro()) {
+      <button type="button" class="otro" (click)="agregarOtro()">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        Agregar otro paquete
+      </button>
+    }
     <button type="button" class="mv-boton mv-boton--naranja" (click)="verTarifa()">
       Ver tarifa
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6" /></svg>

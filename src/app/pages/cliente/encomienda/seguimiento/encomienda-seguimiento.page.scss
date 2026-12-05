@@ -1,5 +1,57 @@
 @use '../../../../../theme/encomienda' as *;
 
+// V25: número de guía y novedades del conductor
+.guia {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: $gris;
+
+  b {
+    font-family: ui-monospace, 'SFMono-Regular', Menlo, monospace;
+    font-size: 14px;
+    letter-spacing: 0.5px;
+    color: $navy;
+    user-select: all;
+  }
+}
+.novedades {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+
+  li {
+    padding: 10px 12px;
+    border-radius: 14px;
+    display: flex;
+    gap: 10px;
+    background: #fff1e6;
+    color: #8a3b07;
+  }
+  app-icono {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+    color: #d9620a;
+  }
+  span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  b {
+    font-size: 14px;
+    font-weight: 800;
+  }
+  small {
+    font-size: 12.5px;
+    font-weight: 700;
+  }
+}
+
 // Píldora azul arriba: "Tu paquete llega en 9 min"
 .llega {
   position: absolute;
@@ -28,7 +80,7 @@
   }
 }
 
-.hoja {
+.con-mapa .hoja {
   display: flex;
   flex-direction: column;
   gap: 14px;

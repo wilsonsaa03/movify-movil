@@ -2,6 +2,7 @@ import { Injectable, OnDestroy, computed, inject, signal } from '@angular/core';
 import { ApiService } from '../core/api.service';
 import { TiempoRealService } from '../core/tiempo-real.service';
 import { Punto, PosicionEnRuta, RutaMedida, recorridoEn } from '../componentes/mapa-ciudad/animar-por-ruta';
+import { PerfilVelocidad } from '../componentes/mapa-ciudad/perfil-velocidad';
 
 /** Cada cuánto se vuelve a leer el estado del backend (la posición entre lecturas se calcula aquí). */
 const SONDEO_MS = 2000;
@@ -24,12 +25,22 @@ export interface EstadoSimulacion {
   recorrido_m: number;
   restante_m: number;
   eta_s: number;
+  /** Velocidad de crucero (la que eligió el conductor). */
   velocidad_kmh: number;
+  /** Velocidad en ese instante (frena en los giros y al llegar). */
+  velocidad_actual_kmh?: number;
+  /** Velocidad realista del vehículo (1x) y el multiplicador actual (1, 2, 4). */
+  velocidad_base_kmh?: number;
+  multiplicador?: number;
   progreso: number;
   lat: number;
   lng: number;
   rumbo: number;
   servidor_ms: number;
+  /** Punto que eligió el pasajero para esta fase y a cuántos metros de él termina la ruta (acceso por la calle). */
+  meta_lat?: number;
+  meta_lng?: number;
+  distancia_al_punto_m?: number;
   /** [[lat, lng], …] solo cuando la app tiene otra versión de la ruta. */
   ruta?: [number, number][];
 }
@@ -73,6 +84,7 @@ export class SimulacionViajeService implements OnDestroy {
   private readonly tiempoReal = inject(TiempoRealService);
   private dejarDeSeguir: () => void = () => undefined;
   private medida: RutaMedida | null = null;
+  private perfil: PerfilVelocidad | null = null;
   private version = 0;
   /** Base para calcular la posición: lo que dijo el backend y cuándo llegó (reloj local). */
   private base = { recorrido: 0, recibido: 0, estado: 'lista' as string, velocidad: 0 };
@@ -116,6 +128,19 @@ export class SimulacionViajeService implements OnDestroy {
 
   velocidad(kmh: number): Promise<void> {
     return this.mandar('velocidad', { velocidad_kmh: kmh });
+  }
+
+  /** 1x, 2x o 4x la velocidad realista del vehículo. */
+  multiplicar(m: 1 | 2 | 4): Promise<void> {
+    return this.mandar('velocidad', { multiplicador: m });
+  }
+
+  /** Velocidad en km/h en el instante t (0 si está quieto): la de crucero por el perfil del punto. */
+  velocidadEn(t: number): number {
+    const p = this.perfil;
+    if (!p || this.base.estado !== 'corriendo') return 0;
+    const s = this.calcular(t);
+    return s >= p.largo ? 0 : this.base.velocidad * p.factorEn(s);
   }
 
   private async mandar(accion: string, cuerpo: unknown): Promise<void> {
@@ -163,6 +188,7 @@ export class SimulacionViajeService implements OnDestroy {
     const antes = !cambioRuta && this.recorrido() ? this.calcular(ahora) : null;
     if (cambioRuta) {
       this.medida = new RutaMedida(r.ruta!.map(([lat, lng]) => ({ lat, lng })));
+      this.perfil = new PerfilVelocidad(this.medida);
       this.version = r.version;
     }
     this.base = { recorrido: r.recorrido_m, recibido: ahora, estado: r.estado, velocidad: r.velocidad_kmh };
@@ -178,11 +204,16 @@ export class SimulacionViajeService implements OnDestroy {
     }
   }
 
-  /** Metros recorridos en el instante t (reloj local, performance.now()). */
+  /**
+   * Metros recorridos en el instante t (reloj local, performance.now()). Avanza a velocidad de crucero en metros
+   * virtuales y el perfil los pasa a metros reales (arranque, giros, llegada), igual que el backend.
+   */
   private calcular(t: number): number {
     const m = this.medida;
-    if (!m) return 0;
-    const s = recorridoEn(this.base.estado, this.base.recorrido, this.base.recibido, this.base.velocidad, m.largo, t);
+    const p = this.perfil;
+    if (!m || !p) return 0;
+    const u = recorridoEn(this.base.estado, p.aVirtual(this.base.recorrido), this.base.recibido, this.base.velocidad, p.largoVirtual, t);
+    const s = p.aReal(u);
     const c = this.correccion * Math.exp(-(t - this.correccionEn) / SUAVIZAR_MS);
     return Math.max(0, Math.min(m.largo, s + (Math.abs(c) < 0.05 ? 0 : c)));
   }

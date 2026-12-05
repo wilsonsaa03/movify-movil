@@ -3,8 +3,8 @@ import { IconoComponent } from '../icono/icono.component';
 import { distancia } from '../../core/formato';
 import { SimulacionViajeService } from '../../servicios/simulacion-viaje.service';
 
-/** Velocidades rápidas para la demo (km/h). */
-const VELOCIDADES = [20, 35, 60, 100];
+/** Velocidad de prueba: veces la velocidad realista del vehículo (moto 32 km/h, taxi 28 km/h por defecto). */
+const MULTIPLICADORES = [1, 2, 4] as const;
 
 /**
  * Controles del viaje simulado (app del conductor): iniciar/pausar/reanudar, reiniciar, llegar ya y velocidad,
@@ -42,11 +42,14 @@ const VELOCIDADES = [20, 35, 60, 100];
           <button type="button" (click)="sim().accion('reiniciar')" [disabled]="sim().ocupado()">Reiniciar</button>
           <button type="button" (click)="sim().accion('finalizar')" [disabled]="sim().ocupado() || e.estado === 'llego'"><app-icono nombre="check" /> Llegar ya</button>
         </div>
-        <div class="velocidades" role="group" aria-label="Velocidad">
-          @for (v of velocidades; track v) {
-            <button type="button" [class.activa]="e.velocidad_kmh === v" [attr.aria-pressed]="e.velocidad_kmh === v" (click)="sim().velocidad(v)" [disabled]="sim().ocupado()">
-              {{ v }} km/h
+        <div class="velocidades" role="group" aria-label="Velocidad de la simulación">
+          @for (m of multiplicadores; track m) {
+            <button type="button" [class.activa]="multiplicador() === m" [attr.aria-pressed]="multiplicador() === m" (click)="sim().multiplicar(m)" [disabled]="sim().ocupado()">
+              {{ m }}x
             </button>
+          }
+          @if (e.velocidad_base_kmh) {
+            <span class="base">1x = {{ e.velocidad_base_kmh }} km/h</span>
           }
         </div>
         @if (sim().error()) {
@@ -79,15 +82,23 @@ const VELOCIDADES = [20, 35, 60, 100];
     button:active:not(:disabled) { transform: scale(0.97); }
     button:disabled { opacity: 0.5; }
     button.principal { background: #03274d; border-color: #03274d; color: #ffffff; }
-    .velocidades button { min-height: 34px; padding: 0 10px; font-size: 12px; }
-    .velocidades button.activa { background: #fe7b13; border-color: #fe7b13; color: #ffffff; }
+    .velocidades { align-items: center; }
+    .velocidades button { min-width: 48px; min-height: 40px; padding: 0 12px; justify-content: center; font-size: 14px; }
+    .velocidades .base { font: 700 12px 'Nunito', system-ui, sans-serif; color: #5b6b7c; }
+    .velocidades button.activa { background: #02aab4; border-color: #02aab4; color: #ffffff; }
     app-icono { width: 16px; height: 16px; }
     .error { margin: 8px 0 0; color: #c0392b; font: 700 13px 'Nunito', system-ui, sans-serif; }
   `,
 })
 export class ControlesSimulacionComponent {
   readonly sim = input.required<SimulacionViajeService>();
-  readonly velocidades = VELOCIDADES;
+  readonly multiplicadores = MULTIPLICADORES;
+  /** 1, 2 o 4 si coincide con uno de los botones (otra velocidad, de antes o del personal: ninguno marcado). */
+  readonly multiplicador = computed(() => {
+    const e = this.sim().estado();
+    const m = e?.multiplicador ?? (e?.velocidad_base_kmh ? e.velocidad_kmh / e.velocidad_base_kmh : null);
+    return m === null ? null : (MULTIPLICADORES.find((x) => Math.abs(x - m) < 0.05) ?? null);
+  });
 
   readonly porcentaje = computed(() => Math.round((this.sim().estado()?.progreso ?? 0) * 100));
   readonly restante = computed(() => distancia((this.sim().estado()?.restante_m ?? 0) / 1000));

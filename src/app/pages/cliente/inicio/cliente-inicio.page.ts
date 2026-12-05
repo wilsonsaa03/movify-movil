@@ -11,7 +11,6 @@ import { MapaCiudadComponent, PuntoMapa } from '../../../componentes/mapa-ciudad
 import { BarraInferiorComponent, ItemBarra } from '../../../componentes/barra-inferior/barra-inferior.component';
 import { urlFoto } from '../../../core/formato';
 import { VehiculoCercano, ViajeService } from '../../../servicios/viaje.service';
-
 type TipoServicio = 'moto' | 'taxi' | 'domicilio' | 'encomienda';
 
 interface TarjetaServicio {

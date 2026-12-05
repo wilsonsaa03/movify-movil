@@ -4,7 +4,7 @@ import { AlertController, IonContent, IonFooter, NavController, ToastController,
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { ErrorApi } from '../../../core/api.service';
 import { distancia, pesos } from '../../../core/formato';
-import { appNavegacion, navegarA, nombreAppNavegacion } from '../../../core/navegacion';
+import { abrirNavegacionUnaVez, appNavegacion, navegarA, nombreAppNavegacion, paramsNavegacion } from '../../../core/navegacion';
 import { IconoComponent } from '../../../componentes/icono/icono.component';
 import { MapaCiudadComponent, PuntoMapa } from '../../../componentes/mapa-ciudad/mapa-ciudad.component';
 import { BotonSosComponent } from '../../../componentes/boton-sos/boton-sos.component';
@@ -14,6 +14,7 @@ import { ViajeActivo, ViajeActivoService, iniciales, primerNombre } from '../../
 import { SimulacionViajeService } from '../../../servicios/simulacion-viaje.service';
 import { ControlesSimulacionComponent } from '../../../componentes/controles-simulacion/controles-simulacion.component';
 import { FotoEntregaComponent } from '../../../componentes/foto-entrega/foto-entrega.component';
+import { NovedadEncomiendaComponent } from '../../../componentes/novedad-encomienda/novedad-encomienda.component';
 import { TiempoRealService } from '../../../core/tiempo-real.service';
 import { LlamadaService } from '../../../servicios/llamada.service';
 import { MetodoPago, NOMBRE_METODO } from '../../../servicios/pagos.service';
@@ -34,7 +35,16 @@ const PARADA_HECHA_KM = 0.12;
   selector: 'app-conductor-en-viaje',
   templateUrl: 'conductor-en-viaje.page.html',
   styleUrls: ['conductor-en-viaje.page.scss'],
-  imports: [IonContent, IonFooter, IconoComponent, MapaCiudadComponent, BotonSosComponent, ControlesSimulacionComponent, FotoEntregaComponent],
+  imports: [
+    IonContent,
+    IonFooter,
+    IconoComponent,
+    MapaCiudadComponent,
+    BotonSosComponent,
+    ControlesSimulacionComponent,
+    FotoEntregaComponent,
+    NovedadEncomiendaComponent,
+  ],
   // Una simulación por pantalla (se detiene al salir)
   providers: [SimulacionViajeService],
 })
@@ -302,6 +312,8 @@ export class ConductorEnViajePage implements ViewDidEnter, ViewWillLeave, AfterV
         return;
       }
       this.actualizarRuta();
+      // Etapa nueva (hacia la tienda/recogida o, ya recogido, hacia el destino): arranca la navegación una vez
+      if (abrirNavegacionUnaVez(this.id, v.estado_codigo)) this.navegar();
     } catch (e) {
       if ((e as ErrorApi).status === 404 || (e as ErrorApi).status === 403) {
         clearInterval(this.sondeo);
@@ -337,10 +349,26 @@ export class ConductorEnViajePage implements ViewDidEnter, ViewWillLeave, AfterV
   readonly distancia = distancia;
   readonly miles = (n: number) => new Intl.NumberFormat('es-CO').format(Number(n));
 
-  /** Abre Google Maps o Waze: primero la parada (si falta), si no, a donde va ahora (recogida o destino). */
+  /**
+   * Navegación de MoviFY (pasando por la parada si falta) o, según Perfil › Ajustes, Google Maps / Waze
+   * (primero a la parada si falta; si no, a donde va ahora: recogida o destino).
+   */
   navegar(): void {
     const p = !this.porRecoger() && !this.paradaHecha() ? this.parada() : null;
-    const m = p ?? this.meta();
+    const meta = this.meta();
+    if (appNavegacion() === 'movify') {
+      const q = paramsNavegacion({
+        id: this.id,
+        lat: meta?.lat,
+        lng: meta?.lng,
+        nombre: meta?.nombre,
+        parada: p,
+        fase: this.porRecoger() ? 'recogida' : 'destino',
+      });
+      if (q) this.nav.navigateForward('/conductor/viaje/navegar', { queryParams: q });
+      return;
+    }
+    const m = p ?? meta;
     navegarA(m?.lat, m?.lng);
   }
 }

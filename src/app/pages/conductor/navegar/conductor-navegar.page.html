@@ -1,0 +1,136 @@
+<ion-content [fullscreen]="true" [scrollY]="false" class="navegar">
+  <app-mapa-navegacion
+    class="mapa"
+    [posicion]="punto()"
+    [rumbo]="rumbo()"
+    [ruta]="restante()"
+    [destino]="fase() === 'recogida' ? destinoFinal() : meta()"
+    [recogida]="fase() === 'recogida' ? meta() : null"
+    [parada]="parada()"
+    [general]="general()"
+    [zoom]="zoom()"
+    [pivote]="0.66"
+    [margenArriba]="200"
+    [margenAbajo]="200"
+  />
+
+  <!-- Panel superior: flecha de maniobra, distancia al giro, calle e instrucción; debajo, la que sigue -->
+  <section class="tarjeta" aria-live="polite">
+    @if (llego()) {
+      <div class="principal llegada">
+        <app-flecha-maniobra icono="llegada" class="flecha" />
+        <div class="textos">
+          <b class="distancia">{{ fase() === 'recogida' ? 'En la recogida' : 'Llegaste' }}</b>
+          <span class="calle">{{ meta()?.nombre }}</span>
+        </div>
+      </div>
+      @if (sinAcceso(); as lejos) {
+        <p class="acceso">El punto marcado está a {{ lejos | number: '1.0-0' }} m de la calle: llegaste al acceso más cercano.</p>
+      }
+      <button type="button" class="volver" (click)="salir()">{{ fase() === 'recogida' ? 'Confirmar recogida' : 'Finalizar en el viaje' }}</button>
+    } @else if (sinUbicacion() && !guia()) {
+      <div class="principal aviso">
+        <span class="cargando" aria-hidden="true"></span>
+        <div class="textos"><span class="calle">Esperando la ubicación del vehículo…</span></div>
+      </div>
+    } @else if (buscando() || !proxima()) {
+      <div class="principal aviso">
+        <span class="cargando" aria-hidden="true"></span>
+        <div class="textos">
+          <span class="calle">Calculando la ruta…</span>
+          <small>Hacia {{ meta()?.nombre }}</small>
+        </div>
+      </div>
+    } @else {
+      @if (proxima(); as p) {
+        <div class="principal" [attr.aria-label]="'En ' + distanciaProxima() + ', ' + p.texto">
+          <app-flecha-maniobra [icono]="p.icono" class="flecha" />
+          <div class="textos">
+            <b class="distancia">{{ distanciaProxima() }}</b>
+            <span class="calle">{{ calleProxima() }}</span>
+            @if (p.calle && p.tipo !== 'arrive') {
+              <small>{{ p.accion }}</small>
+            }
+          </div>
+        </div>
+      }
+      @if (luego(); as l) {
+        <div class="luego" [attr.aria-label]="'Luego: ' + l.texto">
+          <span class="etiqueta">Luego</span>
+          <app-flecha-maniobra [icono]="l.icono" class="flecha-luego" />
+          <span class="texto">{{ textoLuego() }}</span>
+        </div>
+      }
+      @if (sinAcceso(); as lejos) {
+        <p class="acceso">El punto marcado está a {{ lejos | number: '1.0-0' }} m de la calle: llegas al acceso más cercano.</p>
+      }
+    }
+    @if (recalculando()) {
+      <p class="recalculando"><span class="cargando chico" aria-hidden="true"></span> Recalculando la ruta…</p>
+    }
+  </section>
+
+  <!-- SOS (izquierda) y controles del mapa (derecha) -->
+  <div class="izquierda">
+    @if (id) {
+      <app-boton-sos [servicioId]="id" class="sos" />
+    }
+  </div>
+  <div class="derecha">
+    <button type="button" class="redondo" (click)="voz.alternar()" [attr.aria-label]="voz.activa() ? 'Silenciar la voz' : 'Activar la voz'" [attr.aria-pressed]="voz.activa()">
+      @if (voz.activa()) {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11" /></svg>
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M17 9.5l5 5M22 9.5l-5 5" /></svg>
+      }
+    </button>
+    <button type="button" class="redondo" (click)="alternarVista()" [attr.aria-label]="general() ? 'Volver a seguir el vehículo' : 'Ver toda la ruta'">
+      @if (general()) {
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 18-7-4-7 4z" /></svg>
+      } @else {
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="6" r="2.5" /><path d="M8.5 18H15a3 3 0 0 0 0-6H9a3 3 0 0 1 0-6h6.5" />
+        </svg>
+      }
+    </button>
+  </div>
+
+  <!-- Panel inferior: estado, tiempo, distancia, llegada estimada y velocidad (+ controles de prueba) -->
+  <footer class="panel">
+    @if (sim.estado(); as s) {
+      <div class="pruebas" role="group" aria-label="Controles de la simulación">
+        <span class="chip">Simulación</span>
+        <button type="button" class="control" (click)="pausarOSeguir()" [disabled]="sim.ocupado() || s.estado === 'llego'"
+          [attr.aria-label]="s.estado === 'corriendo' ? 'Pausar' : 'Seguir'">
+          @if (s.estado === 'corriendo') {
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14" /></svg>
+          } @else {
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z" /></svg>
+          }
+        </button>
+        @for (m of multiplicadores; track m) {
+          <button type="button" class="control x" [class.activo]="multiplicador() === m" [attr.aria-pressed]="multiplicador() === m"
+            [disabled]="sim.ocupado()" (click)="multiplicar(m)">{{ m }}x</button>
+        }
+      </div>
+    }
+    <div class="barra">
+      <button type="button" class="icono" (click)="salir()" aria-label="Volver al viaje">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+      <div class="resumen">
+        <span class="estado"><i aria-hidden="true"></i>{{ textoEstado() }}</span>
+        <b>{{ tiempo() }} · {{ km() }}</b>
+        <span class="detalle">
+          @if (llegada()) {
+            Llegada <em>{{ llegada() }}</em> ·
+          }
+          <strong>{{ kmh() }}</strong> km/h
+        </span>
+      </div>
+      <button type="button" class="icono" (click)="menu()" aria-label="Más opciones">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h14" /></svg>
+      </button>
+    </div>
+  </footer>
+</ion-content>

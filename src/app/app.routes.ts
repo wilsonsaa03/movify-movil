@@ -131,6 +131,13 @@ export const routes: Routes = [
     data: { roles: ['conductor'] },
     loadComponent: () => import('./pages/conductor/recogida/conductor-recogida.page').then((m) => m.ConductorRecogidaPage),
   },
+  // Navegación giro a giro de MoviFY (recogida o destino): ?id=&lat=&lng=&nombre=&plat=&plng=&fase=
+  {
+    path: 'conductor/viaje/navegar',
+    canActivate: [rolGuard],
+    data: { roles: ['conductor'] },
+    loadComponent: () => import('./pages/conductor/navegar/conductor-navegar.page').then((m) => m.ConductorNavegarPage),
+  },
   {
     path: 'conductor/viaje/pin',
     canActivate: [rolGuard],

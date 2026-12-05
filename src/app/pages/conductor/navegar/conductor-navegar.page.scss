@@ -1,0 +1,398 @@
+// Navegación giro a giro (conductor). Mapa SIEMPRE claro, identidad MoviFY (turquesa #02aab4, azul #03274d).
+// Panel superior (maniobra) y panel inferior (estado, tiempo, distancia, llegada, velocidad) sin taparse.
+
+$seguro-arriba: var(--safe-area-inset-top, env(safe-area-inset-top, 0px));
+$seguro-abajo: var(--safe-area-inset-bottom, env(safe-area-inset-bottom, 0px));
+$turquesa: #02aab4;
+$azul: #03274d;
+
+.navegar {
+  --background: #f2efe9;
+  font-family: 'Nunito', system-ui, sans-serif;
+}
+
+.mapa {
+  position: absolute;
+  inset: 0;
+}
+
+// ───── Panel superior: maniobra ─────
+.tarjeta {
+  position: absolute;
+  z-index: 10;
+  top: calc(#{$seguro-arriba} + 10px);
+  left: 10px;
+  right: 10px;
+  max-width: 560px;
+  margin: 0 auto;
+  border-radius: 18px;
+  overflow: hidden;
+  background: $azul;
+  color: #ffffff;
+  box-shadow: 0 10px 24px rgba(3, 39, 77, 0.35);
+}
+
+.principal {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 16px 14px 12px;
+  min-height: 88px;
+  box-sizing: border-box;
+
+  &.llegada {
+    background: $turquesa;
+  }
+
+  &.aviso .calle {
+    font-size: 18px;
+  }
+}
+
+.flecha {
+  --tam: clamp(48px, 15vw, 64px);
+  flex: none;
+}
+
+.textos {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.distancia {
+  font-size: clamp(28px, 9vw, 38px);
+  font-weight: 900;
+  line-height: 1.05;
+}
+
+.calle {
+  margin-top: 3px;
+  font-size: clamp(17px, 5.4vw, 21px);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.textos small {
+  margin-top: 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.78);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.luego {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px 9px;
+  background: #0b3a66;
+  font-size: 16px;
+  font-weight: 800;
+
+  .etiqueta {
+    font-size: 12px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.7);
+  }
+
+  .texto {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.flecha-luego {
+  --tam: 22px;
+  flex: none;
+}
+
+.acceso {
+  margin: 0;
+  padding: 8px 16px;
+  background: #fff4e5;
+  color: #7a4300;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.recalculando {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 16px;
+  background: #fe7b13;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.volver {
+  display: block;
+  width: calc(100% - 24px);
+  margin: 10px 12px 12px;
+  min-height: 48px;
+  border: 0;
+  border-radius: 12px;
+  background: #ffffff;
+  color: $azul;
+  font: 900 16px 'Nunito', system-ui, sans-serif;
+}
+
+.cargando {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin: 0 8px;
+  border-radius: 50%;
+  border: 4px solid rgba(255, 255, 255, 0.25);
+  border-top-color: $turquesa;
+  animation: girar 0.9s linear infinite;
+
+  &.chico {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    border-width: 2px;
+    border-top-color: #ffffff;
+  }
+}
+
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// ───── Columnas sobre el mapa (por encima del panel inferior) ─────
+.izquierda,
+.derecha {
+  position: absolute;
+  z-index: 10;
+  bottom: calc(#{$seguro-abajo} + 168px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.izquierda {
+  left: 12px;
+}
+
+.derecha {
+  right: 12px;
+}
+
+.redondo {
+  width: 48px;
+  height: 48px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  color: $azul;
+  box-shadow: 0 4px 14px rgba(3, 39, 77, 0.25);
+
+  svg {
+    width: 24px;
+    height: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &[aria-pressed='true'] {
+    color: $turquesa;
+  }
+
+  &:active {
+    transform: scale(0.94);
+  }
+}
+
+// ───── Panel inferior ─────
+.panel {
+  position: absolute;
+  z-index: 10;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 10px 10px calc(#{$seguro-abajo} + 10px);
+  background: #ffffff;
+  color: $azul;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -6px 20px rgba(3, 39, 77, 0.18);
+}
+
+.pruebas {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 auto 8px;
+  padding: 6px 8px;
+  max-width: 420px;
+  border: 1px dashed #b9c6d4;
+  border-radius: 14px;
+  background: #f3f6fa;
+
+  .chip {
+    font-size: 11px;
+    font-weight: 800;
+    color: #5b6b7c;
+    margin-right: 2px;
+  }
+}
+
+.control {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 0 10px;
+  border: 1.5px solid #c9d4e0;
+  border-radius: 10px;
+  background: #ffffff;
+  color: $azul;
+  font: 900 14px 'Nunito', system-ui, sans-serif;
+  display: inline-grid;
+  place-items: center;
+
+  svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  &.activo {
+    background: $turquesa;
+    border-color: $turquesa;
+    color: #ffffff;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+  }
+}
+
+.barra {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.resumen {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+
+  .estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+    font-size: 13px;
+    font-weight: 800;
+    color: #016b72;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  i {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: $turquesa;
+  }
+
+  b {
+    display: block;
+    font-size: clamp(19px, 6vw, 23px);
+    font-weight: 900;
+    line-height: 1.25;
+  }
+
+  .detalle {
+    font-size: 14px;
+    font-weight: 700;
+    color: #3d5168;
+  }
+
+  em {
+    font-style: normal;
+    font-weight: 900;
+    color: #fe7b13;
+  }
+
+  strong {
+    font-weight: 900;
+    color: $azul;
+  }
+}
+
+.icono {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  color: inherit;
+
+  svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.4;
+    stroke-linecap: round;
+  }
+
+  &:active {
+    background: rgba(3, 39, 77, 0.08);
+  }
+}
+
+// Pantallas bajas (celular acostado): tarjeta y panel más compactos
+@media (max-height: 520px) {
+  .principal {
+    min-height: 64px;
+    padding: 8px 12px;
+  }
+
+  .luego,
+  .pruebas .chip {
+    display: none;
+  }
+
+  .izquierda,
+  .derecha {
+    bottom: calc(#{$seguro-abajo} + 130px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cargando {
+    animation-duration: 3s;
+  }
+}

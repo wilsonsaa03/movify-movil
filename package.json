@@ -22,6 +22,8 @@
     "@angular/platform-browser": "22.2.4",
     "@angular/router": "22.2.4",
     "@capacitor-community/background-geolocation": "1.2.26",
+    "@capacitor-community/keep-awake": "8.0.1",
+    "@capacitor-community/text-to-speech": "8.0.2",
     "@capacitor/android": "8.6.0",
     "@capacitor/app": "8.1.2",
     "@capacitor/core": "8.6.0",

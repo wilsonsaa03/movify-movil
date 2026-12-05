@@ -4,7 +4,7 @@ import { IonContent, IonFooter, NavController, ToastController, ViewDidEnter, Vi
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { ErrorApi } from '../../../core/api.service';
 import { distancia } from '../../../core/formato';
-import { appNavegacion, navegarA, nombreAppNavegacion } from '../../../core/navegacion';
+import { abrirNavegacionUnaVez, appNavegacion, navegarA, nombreAppNavegacion, paramsNavegacion } from '../../../core/navegacion';
 import { IconoComponent } from '../../../componentes/icono/icono.component';
 import { MapaCiudadComponent, PuntoMapa } from '../../../componentes/mapa-ciudad/mapa-ciudad.component';
 import { NotaVozComponent } from '../../../componentes/nota-voz/nota-voz.component';
@@ -16,6 +16,7 @@ import { TiempoRealService } from '../../../core/tiempo-real.service';
 import { LlamadaService } from '../../../servicios/llamada.service';
 import { SimulacionViajeService } from '../../../servicios/simulacion-viaje.service';
 import { ControlesSimulacionComponent } from '../../../componentes/controles-simulacion/controles-simulacion.component';
+import { NovedadEncomiendaComponent } from '../../../componentes/novedad-encomienda/novedad-encomienda.component';
 
 /** Cada cuánto se revisa si el pasajero canceló. */
 const CADA_MS = 5000;
@@ -32,7 +33,16 @@ const RECALCULAR_KM = 0.1;
   selector: 'app-conductor-recogida',
   templateUrl: 'conductor-recogida.page.html',
   styleUrls: ['conductor-recogida.page.scss'],
-  imports: [IonContent, IonFooter, IconoComponent, MapaCiudadComponent, NotaVozComponent, BotonSosComponent, ControlesSimulacionComponent],
+  imports: [
+    IonContent,
+    IonFooter,
+    IconoComponent,
+    MapaCiudadComponent,
+    NotaVozComponent,
+    BotonSosComponent,
+    ControlesSimulacionComponent,
+    NovedadEncomiendaComponent,
+  ],
   // Una simulación por pantalla (se detiene al salir)
   providers: [SimulacionViajeService],
 })
@@ -208,6 +218,8 @@ export class ConductorRecogidaPage implements ViewDidEnter, ViewWillLeave, After
         this.viajes.notaVoz(this.id).then((b) => this.notaUrl.set(URL.createObjectURL(b))).catch(() => undefined);
       }
       this.actualizarRuta();
+      // Recién aceptado: arranca la navegación hacia la recogida (una vez; luego con el botón "Navegar")
+      if (primera && abrirNavegacionUnaVez(this.id, 'recogida')) this.navegar();
     } catch (e) {
       const err = e as ErrorApi;
       if (err.status === 404 || err.status === 403) {
@@ -241,9 +253,14 @@ export class ConductorRecogidaPage implements ViewDidEnter, ViewWillLeave, After
     this.nav.navigateRoot('/conductor/inicio', { animationDirection: 'back' });
   }
 
-  /** Abre Google Maps o Waze hasta la recogida. */
+  /** Navegación de MoviFY hasta la recogida (o Google Maps / Waze, según Perfil › Ajustes). */
   navegar(): void {
     const r = this.recogida();
+    if (appNavegacion() === 'movify') {
+      const q = paramsNavegacion({ id: this.id, lat: r?.lat, lng: r?.lng, nombre: r?.nombre, fase: 'recogida' });
+      if (q) this.nav.navigateForward('/conductor/viaje/navegar', { queryParams: q });
+      return;
+    }
     navegarA(r?.lat, r?.lng);
   }
 }

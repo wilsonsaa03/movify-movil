@@ -30,7 +30,7 @@
 
       <!-- Pago con Nequi/Daviplata (el cliente paga aquí; el conductor ve si ya pagó) -->
       @if (id && v()) {
-        <app-pago-servicio class="entra" style="--d: 150ms" [servicioId]="id" [rol]="rol" />
+        <app-pago-servicio class="entra" style="--d: 150ms" [servicioId]="id" [rol]="rol" (saldado)="pagoSaldado.set($event)" />
       }
 
       <h2 class="pregunta entra" style="--d: 160ms">
@@ -99,7 +99,10 @@
 
 <ion-footer class="ion-no-border">
   <div class="pie">
-    <button type="button" class="mv-boton mv-boton--naranja" [disabled]="!estrellas() || enviando() || listo()" (click)="enviar()">
+    @if (debePagar()) {
+      <p class="falta-pago" role="status">Paga el viaje para continuar. Si prefieres, elige pagar en efectivo.</p>
+    }
+    <button type="button" class="mv-boton mv-boton--naranja" [disabled]="!estrellas() || enviando() || listo() || debePagar()" (click)="enviar()">
       @if (listo()) {
         ¡Gracias!
       } @else if (enviando()) {
@@ -109,7 +112,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
       }
     </button>
-    <button type="button" class="secundario" (click)="alInicio()">Ahora no</button>
+    <button type="button" class="secundario" [disabled]="debePagar()" (click)="alInicio()">Ahora no</button>
     <button type="button" class="reportar" (click)="reportar()">{{ rol === 'conductor' ? 'Reportar usuario' : 'Reportar conductor' }}</button>
   </div>
 </ion-footer>

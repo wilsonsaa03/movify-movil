@@ -37,7 +37,7 @@
         <!-- Foto que tomó el domiciliario al entregar -->
         <app-ver-foto-entrega [servicioId]="id" [evidenciaId]="s.foto_entrega_id" />
         <!-- Pago con Nequi/Daviplata (si no se aprueba, se paga en efectivo) -->
-        <app-pago-servicio class="entra" style="--d: 180ms" [servicioId]="id" rol="cliente" />
+        <app-pago-servicio class="entra" style="--d: 180ms" [servicioId]="id" rol="cliente" (saldado)="pagoSaldado.set($event)" />
 
         <section class="calificar entra" style="--d: 200ms">
           <h2>
@@ -73,7 +73,10 @@
 
 <ion-footer class="ion-no-border">
   <div class="pie">
-    <button type="button" class="mv-boton mv-boton--naranja" [disabled]="!estrellas() || calificando() || calificado()" (click)="enviarCalificacion()">
+    @if (debePagar()) {
+      <p class="falta-pago" role="status">Paga el pedido para continuar. Si prefieres, elige pagar en efectivo.</p>
+    }
+    <button type="button" class="mv-boton mv-boton--naranja" [disabled]="!estrellas() || calificando() || calificado() || debePagar()" (click)="enviarCalificacion()">
       @if (calificado()) {
         ¡Gracias!
       } @else if (calificando()) {
@@ -83,7 +86,7 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
       }
     </button>
-    <button type="button" class="secundario" (click)="alInicio()">Volver al inicio</button>
+    <button type="button" class="secundario" [disabled]="debePagar()" (click)="alInicio()">Volver al inicio</button>
     <button type="button" class="reportar" (click)="reportar()">Reportar usuario</button>
   </div>
 </ion-footer>

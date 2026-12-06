@@ -16,11 +16,11 @@
     </style>
 
 
-    <!-- Pantalla de carga. Android 12+ dibuja la suya: el ícono de MoviFY sobre el azul de la marca -->
+    <!-- Pantalla de carga. blanca y sin logo (igual que el fondo de la bienvenida, para que no se note). Antes: elícono de MoviFY sobre el azul de la marca -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
-        <item name="android:background">@drawable/splash</item>
-        <item name="windowSplashScreenBackground">@color/movify_azul</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+        <item name="android:background">@color/movify_fondo_carga</item>
+        <item name="windowSplashScreenBackground">@color/movify_fondo_carga</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/carga_sin_icono</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

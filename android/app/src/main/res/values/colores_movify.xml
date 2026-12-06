@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Azul MoviFY: fondo de la pantalla de carga (igual que la bienvenida de la app) -->
+    <!-- Azul MoviFY (ícono de notificaciones y usos nativos) -->
     <color name="movify_azul">#03274D</color>
+    <!-- Fondo de la pantalla de carga: el MISMO blanco de la bienvenida, para que al abrir la app
+         se vea directo la bienvenida sin un salto de color ni un logo antes -->
+    <color name="movify_fondo_carga">#FFFFFF</color>
 </resources>

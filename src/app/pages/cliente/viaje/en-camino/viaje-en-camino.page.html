@@ -72,6 +72,9 @@
           }
         </section>
 
+        <!-- El punto marcado no tiene acceso por la calle: el conductor llega al acceso más cercano -->
+        <app-aviso-acceso [sim]="sim" tipo="transporte" />
+
         <!-- Cómo se presenta y lo que más le elogian (como el perfil de Uber) -->
         @if (s.conductor_sobre_mi || elogios().length) {
           <section class="presentacion entra" style="--d: 20ms" aria-label="Sobre tu conductor">

@@ -54,6 +54,9 @@
           }
         </section>
 
+        <!-- El punto marcado no tiene acceso por la calle: se recoge/entrega en el acceso más cercano -->
+        <app-aviso-acceso [sim]="sim" tipo="encomienda" />
+
         @if (guia()) {
           <p class="guia entra" style="--d: 40ms">Guía <b>{{ guia() }}</b></p>
         }

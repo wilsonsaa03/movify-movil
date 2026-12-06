@@ -9,6 +9,7 @@ import { LugaresService, distanciaKm } from '../../../../servicios/lugares.servi
 import { hora } from '../../../../servicios/encomienda.service';
 import { DetalleDomicilio, DomicilioService, MIN_COMPRA } from '../../../../servicios/domicilio.service';
 import { SimulacionViajeService } from '../../../../servicios/simulacion-viaje.service';
+import { AvisoAccesoComponent } from '../../../../componentes/aviso-acceso/aviso-acceso.component';
 import { EventoTiempoReal, TiempoRealService } from '../../../../core/tiempo-real.service';
 import { LlamadaService } from '../../../../servicios/llamada.service';
 
@@ -29,7 +30,7 @@ type EstadoPaso = 'hecho' | 'actual' | 'pendiente';
   selector: 'app-domicilio-seguimiento',
   templateUrl: 'domicilio-seguimiento.page.html',
   styleUrls: ['domicilio-seguimiento.page.scss'],
-  imports: [IonContent, IconoComponent, MapaCiudadComponent],
+  imports: [IonContent, IconoComponent, MapaCiudadComponent, AvisoAccesoComponent],
   // Una simulación por pantalla (se detiene al salir)
   providers: [SimulacionViajeService],
 })

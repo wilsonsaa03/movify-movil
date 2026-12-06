@@ -16,6 +16,7 @@ import { ViajeActivo, ViajeActivoService, iniciales, primerNombre } from '../../
 import { EventoTiempoReal, TiempoRealService } from '../../../../core/tiempo-real.service';
 import { LlamadaService } from '../../../../servicios/llamada.service';
 import { SimulacionViajeService } from '../../../../servicios/simulacion-viaje.service';
+import { AvisoAccesoComponent } from '../../../../componentes/aviso-acceso/aviso-acceso.component';
 
 const CADA_MS = 4000;
 const RECALCULAR_KM = 0.1;
@@ -35,7 +36,7 @@ const PARADA_HECHA_KM = 0.12;
   selector: 'app-viaje-en-camino',
   templateUrl: 'viaje-en-camino.page.html',
   styleUrls: ['viaje-en-camino.page.scss'],
-  imports: [IonContent, IonFooter, IconoComponent, MapaCiudadComponent, BotonSosComponent],
+  imports: [IonContent, IonFooter, IconoComponent, MapaCiudadComponent, BotonSosComponent, AvisoAccesoComponent],
   // Una simulación por pantalla (se detiene al salir)
   providers: [SimulacionViajeService],
 })

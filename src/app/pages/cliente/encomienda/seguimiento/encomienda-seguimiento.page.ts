@@ -16,6 +16,7 @@ import {
   hora,
 } from '../../../../servicios/encomienda.service';
 import { SimulacionViajeService } from '../../../../servicios/simulacion-viaje.service';
+import { AvisoAccesoComponent } from '../../../../componentes/aviso-acceso/aviso-acceso.component';
 import { EventoTiempoReal, TiempoRealService } from '../../../../core/tiempo-real.service';
 import { LlamadaService } from '../../../../servicios/llamada.service';
 
@@ -36,7 +37,7 @@ type Paso = { titulo: string; detalle: string | null; estado: 'hecho' | 'actual'
   selector: 'app-encomienda-seguimiento',
   templateUrl: 'encomienda-seguimiento.page.html',
   styleUrls: ['encomienda-seguimiento.page.scss'],
-  imports: [IonContent, IconoComponent, MapaCiudadComponent],
+  imports: [IonContent, IconoComponent, MapaCiudadComponent, AvisoAccesoComponent],
   // Una simulación por pantalla (se detiene al salir)
   providers: [SimulacionViajeService],
 })

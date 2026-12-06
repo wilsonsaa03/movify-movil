@@ -54,6 +54,9 @@
           }
         </section>
 
+        <!-- Tu dirección no tiene acceso por la calle: se entrega en el acceso más cercano -->
+        <app-aviso-acceso [sim]="sim" tipo="domicilio" />
+
         <p class="nota entra" style="--d: 60ms"><app-icono nombre="domicilio" /> {{ nota() }}</p>
 
         <nav class="acciones entra" style="--d: 100ms" aria-label="Acciones">
